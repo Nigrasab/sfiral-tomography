@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<!--
+  Программный комплекс: Проекционная томография, фазово-кинематическое сканирование
+  и Навигатор управленческих решений (ЛПР) на базе открытой Сфирали S₁
+  в 12-вершинной икосаэдральной системе координат В. А. Рубанова и графе В. Г. Масленникова
+  Авторы: С. Л. Черненко (ORCID: 0009-0004-2663-1430), О. С. Басаргин (ORCID: 0009-0004-7468-2507)
+  Организация: Лаборатория AGI «Сфиралиум»
+  Спецификация: Каноническая одиночная Сфираль S₁ (R₀ = 70, H₀ = 180, k_z = 7/9, 7 узлов s_n)
+-->
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Навигатор Сферы смыслов В. А. Рубанова · Сфираль S₁ · Граф перемен В. Г. Масленникова</title>
+    <style>
+        :root {
+            --safe-top: 74px;
+            --safe-bottom: 114px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html { font-size: 18px; }
+        body {
+            background: #060911;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+        }
+        #canvasContainer {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+            cursor: grab;
+        }
+        #canvasContainer:active { cursor: grabbing; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+        /* Верхняя панель */
+        #topBar {
+            position: fixed;
+            top: max(8px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 35;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            width: max-content;
+            max-width: calc(100vw - 12px);
+            background: rgba(10, 16, 29, 0.94);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            padding: 6px 8px;
+            border-radius: 13px;
+            backdrop-filter: blur(14px);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
+        }
+        .main-tabs-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            justify-content: center;
+            border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+            padding-bottom: 5px;
+            flex-wrap: wrap;
+        }
+        .primary-tab {
+            background: rgba(15, 23, 42, 0.95);
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 6px 11px;
+            border-radius: 9px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.18s;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .primary-tab:hover { border-color: #38bdf8; color: #ffffff; }
+        .primary-tab.active-3d {
+            background: linear-gradient(135deg, #0284c7 0%, #3b82f6 100%);
+            color: #ffffff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+        }
+        .primary-tab.route-tab-highlight {
+            border-color: rgba(250, 204, 21, 0.65);
+            color: #fde047;
+        }
+        .primary-tab.active-route {
+            background: linear-gradient(90deg, #0f172a 0%, #dc2626 50%, #2563eb 100%);
+            color: #ffffff;
+            border-color: #facc15;
+            box-shadow: 0 0 16px rgba(239, 68, 68, 0.55);
+        }
+        .primary-tab.nav-tab-highlight {
+            border-color: rgba(0, 255, 170, 0.65);
+            color: #6ee7b7;
+        }
+        .primary-tab.active-nav {
+            background: linear-gradient(135deg, #065f46 0%, #0d9488 55%, #0284c7 100%);
+            color: #ffffff;
+            border-color: #00ffaa;
+            box-shadow: 0 0 16px rgba(0, 255, 170, 0.48);
+        }
+
+        .sub-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .util-btn {
+            background: rgba(19, 30, 54, 0.9);
+            color: #e2e8f0;
+            border: 1px solid rgba(71, 105, 168, 0.45);
+            padding: 5px 8px;
+            border-radius: 7px;
+            font-size: 0.71rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s;
+            white-space: nowrap;
+        }
+        .util-btn:hover { border-color: #00e5ff; color: #fff; }
+        .util-btn.active {
+            background: rgba(15, 46, 43, 0.95);
+            color: #00ffaa;
+            border-color: #00ffaa;
+        }
+        .desktop-only { display: inline-flex; }
+
+        /* Боковые панели */
+        .side-panel {
+            position: fixed;
+            top: var(--safe-top);
+            bottom: var(--safe-bottom);
+            width: 416px;
+            z-index: 36;
+            background: rgba(10, 15, 28, 0.96);
+            border: 1px solid #263f6b;
+            border-radius: 14px;
+            backdrop-filter: blur(14px);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.24s ease, opacity 0.24s ease;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.82);
+        }
+        #leftPanel { left: 12px; }
+        #rightPanel { right: 12px; }
+        #routePanel { left: 12px; border-color: rgba(250, 204, 21, 0.6); }
+        #navigatorPanel { left: 12px; border-color: rgba(0, 255, 170, 0.65); }
+        #leftPanel.collapsed, #routePanel.collapsed, #navigatorPanel.collapsed {
+            transform: translateX(-450px);
+            pointer-events: none;
+            opacity: 0;
+        }
+        #rightPanel.collapsed {
+            transform: translateX(450px);
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 13px;
+            border-bottom: 1px solid #1e3154;
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: #00e5ff;
+            flex-shrink: 0;
+            gap: 8px;
+        }
+        .collapse-btn {
+            background: #172542;
+            color: #e2e8f0;
+            border: 1px solid #2f4b80;
+            border-radius: 7px;
+            padding: 4px 11px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .panel-body {
+            padding: 11px 12px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            touch-action: pan-y;
+        }
+        .panel-body::-webkit-scrollbar { width: 4px; }
+        .panel-body::-webkit-scrollbar-thumb { background: #2a4373; border-radius: 4px; }
+
+        .important-note {
+            background: rgba(24, 34, 58, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-left: 4px solid #00ffaa;
+            border-radius: 9px;
+            padding: 9px 11px;
+            font-size: 0.74rem;
+            line-height: 1.44;
+            color: #f1f5f9;
+        }
+        .important-note strong {
+            color: #ffffff;
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.77rem;
+        }
+
+        .ctrl-group {
+            background: rgba(16, 24, 42, 0.85);
+            border: 1px solid #23385e;
+            border-radius: 9px;
+            padding: 9px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ctrl-title {
+            font-size: 0.71rem;
+            font-weight: 800;
+            color: #93c5fd;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+        .slider-row { display: flex; flex-direction: column; gap: 3px; }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.73rem;
+            color: #f1f5f9;
+        }
+        input[type="range"] {
+            width: 100%;
+            accent-color: #00e5ff;
+            cursor: pointer;
+            height: 22px;
+        }
+        .preset-row {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .mini-btn {
+            flex: 1;
+            min-width: 46px;
+            background: #182747;
+            color: #f1f5f9;
+            border: 1px solid #2f4b80;
+            padding: 6px 7px;
+            border-radius: 7px;
+            font-size: 0.71rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.14s;
+        }
+        .mini-btn:hover { border-color: #38bdf8; }
+        .mini-btn.active {
+            background: #00e5ff;
+            color: #060911;
+            border-color: #00e5ff;
+            font-weight: 800;
+        }
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            color: #f1f5f9;
+            gap: 8px;
+        }
+        .switch-btn {
+            background: #132c2b;
+            color: #00ffaa;
+            border: 1px solid #00ffaa;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.71rem;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .switch-btn.off {
+            background: #2b181d;
+            color: #f87171;
+            border-color: #f87171;
+        }
+
+        /* Карточки этапов маршрута и ходов ЛПР */
+        .route-stage-card {
+            background: rgba(12, 18, 33, 0.95);
+            border: 1px solid #2b4372;
+            border-left-width: 4px;
+            border-radius: 8px;
+            padding: 8px 10px;
+            cursor: pointer;
+            transition: transform 0.14s, border-color 0.14s;
+        }
+        .route-stage-card:hover { transform: translateX(2px); }
+        .route-stage-card.active-waypoint {
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+            background: rgba(24, 34, 58, 0.98);
+        }
+        .rsc-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            font-weight: 800;
+            margin-bottom: 3px;
+            gap: 6px;
+        }
+        .rsc-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.64rem;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            flex-shrink: 0;
+        }
+        .rsc-body {
+            font-size: 0.71rem;
+            color: #cbd5e1;
+            line-height: 1.38;
+        }
+
+        /* Навигатор ЛПР: кнопки переходов и цепочка имён */
+        .lpr-sfiral-btn {
+            background: linear-gradient(135deg, rgba(127, 29, 29, 0.92) 0%, rgba(180, 83, 9, 0.92) 100%);
+            border: 1px solid #facc15;
+            color: #fef08a;
+            border-radius: 8px;
+            padding: 8px 10px;
+            text-align: left;
+            cursor: pointer;
+            transition: transform 0.14s, box-shadow 0.14s;
+        }
+        .lpr-sfiral-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+        }
+        .lpr-sfiral-btn.locked-move {
+            background: rgba(30, 41, 59, 0.65);
+            border-color: #475569;
+            color: #94a3b8;
+        }
+        .lpr-move-btn {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid #2c4c7e;
+            border-left: 4px solid #00ffaa;
+            color: #f8fafc;
+            border-radius: 8px;
+            padding: 7px 9px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            transition: transform 0.12s, border-color 0.12s;
+        }
+        .lpr-move-btn:hover {
+            transform: translateX(2px);
+            border-color: #00ffaa;
+            background: rgba(20, 34, 58, 0.98);
+        }
+        .lpr-move-btn.locked-move {
+            opacity: 0.46;
+            border-left-color: #64748b;
+            border-color: #334155;
+            cursor: not-allowed;
+        }
+        .lpr-move-btn.locked-move:hover { transform: none; }
+        .chain-pills-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+        }
+        .chain-pill {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 3px 7px;
+            border-radius: 6px;
+            background: rgba(15, 46, 43, 0.9);
+            border: 1px solid #00ffaa;
+            color: #a7f3d0;
+        }
+        .chain-pill.inversion-pill {
+            background: rgba(127, 29, 29, 0.9);
+            border-color: #facc15;
+            color: #fde047;
+        }
+        .chain-arrow {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            font-weight: 800;
+        }
+        .lpr-directive-box {
+            background: rgba(12, 22, 38, 0.95);
+            border: 1px solid rgba(0, 255, 170, 0.45);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.72rem;
+            line-height: 1.4;
+            color: #e2e8f0;
+        }
+        .lpr-directive-box strong {
+            color: #00ffaa;
+            display: block;
+            margin-bottom: 3px;
+            font-size: 0.75rem;
+        }
+
+        .time-density-meter {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(250, 204, 21, 0.45);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.73rem;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .density-bar-bg {
+            width: 100%;
+            height: 7px;
+            background: #1e293b;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .density-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #38bdf8, #ef4444, #facc15);
+            transition: width 0.15s ease;
+        }
+
+        .sem-card {
+            background: rgba(11, 19, 34, 0.94);
+            border: 1px solid #2c4878;
+            border-radius: 8px;
+            padding: 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sem-main { font-size: 0.8rem; font-weight: 800; color: #ffffff; }
+        .sem-sub { font-size: 0.72rem; color: #cbd5e1; line-height: 1.4; }
+        .antipode-box {
+            background: rgba(24, 36, 62, 0.85);
+            border: 1px solid #36548a;
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.71rem;
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .proj-class-box {
+            background: rgba(15, 46, 43, 0.55);
+            border: 1px solid rgba(0, 255, 170, 0.45);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.7rem;
+            color: #e2e8f0;
+            line-height: 1.35;
+        }
+        .ornament-table {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            max-height: 165px;
+            overflow-y: auto;
+        }
+        .orn-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid #1e3256;
+            border-radius: 5px;
+            padding: 5px 7px;
+            font-size: 0.71rem;
+            cursor: pointer;
+            gap: 6px;
+        }
+        .orn-row.active-pair { border-color: #00ffaa; background: rgba(0, 255, 170, 0.14); }
+        .center-eq-banner {
+            background: rgba(250, 204, 21, 0.12);
+            border: 1px solid rgba(250, 204, 21, 0.55);
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.71rem;
+            color: #fde047;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        /* Нижняя панель */
+        #bottomBar {
+            position: fixed;
+            bottom: max(8px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            width: min(980px, calc(100vw - 16px));
+            background: rgba(11, 16, 29, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 12px;
+            padding: 7px 10px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7);
+        }
+        .view-stepper-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .view-type-group {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .vtype-btn {
+            background: #14223d;
+            color: #cbd5e1;
+            border: 1px solid #2b4578;
+            padding: 5px 8px;
+            border-radius: 7px;
+            font-size: 0.71rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .vtype-btn.active {
+            background: #00ffaa;
+            color: #060911;
+            border-color: #00ffaa;
+        }
+        .stepper-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex: 1;
+            min-width: 0;
+        }
+        .step-arrow {
+            background: #1a2d52;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            width: 30px;
+            height: 28px;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .step-arrow:active { background: #3b82f6; }
+        .view-status-pill {
+            flex: 1;
+            min-width: 0;
+            background: rgba(15, 25, 46, 0.92);
+            border: 1px solid rgba(0, 255, 170, 0.35);
+            border-radius: 7px;
+            padding: 4px 8px;
+            font-size: 0.71rem;
+            font-weight: 700;
+            color: #e0f2fe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+        .bottom-secondary-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .cal-tabs {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .cal-tab {
+            background: #131f38;
+            color: #e2e8f0;
+            border: 1px solid #2a4373;
+            padding: 4px 8px;
+            border-radius: 7px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .cal-tab.focused-stage {
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+            background: #1b2f52;
+            border-color: #00e5ff;
+            color: #ffffff;
+        }
+        #semanticReadout {
+            font-size: 0.71rem;
+            font-weight: 700;
+            color: #93c5fd;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Выноски */
+        .callout-card {
+            position: fixed;
+            z-index: 16;
+            pointer-events: none;
+            width: 252px;
+            background: rgba(8, 13, 24, 0.93);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-left-width: 3px;
+            padding: 5px 8px;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            line-height: 1.22;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.72);
+            transition: top 0.06s linear, left 0.06s linear;
+        }
+        .callout-card strong {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.73rem;
+        }
+        .callout-card .lbl-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .callout-card span.sub {
+            display: block;
+            color: #cbd5e1;
+            font-size: 0.65rem;
+            margin-top: 2px;
+        }
+        .callout-card.truth-card {
+            background: rgba(34, 24, 12, 0.95);
+            border-color: #facc15;
+        }
+        .callout-card.route-pin-card {
+            width: 248px;
+            padding: 4px 7px;
+            background: rgba(9, 14, 26, 0.95);
+        }
+
+        #hoverTooltip {
+            position: fixed;
+            z-index: 40;
+            pointer-events: none;
+            display: none;
+            background: rgba(9, 15, 28, 0.96);
+            border: 1px solid #38bdf8;
+            border-left: 3px solid #00ffaa;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.73rem;
+            line-height: 1.34;
+            color: #f8fafc;
+            max-width: 310px;
+        }
+        #hoverTooltip strong { display: block; color: #00ffaa; margin-bottom: 2px; }
+        #hoverTooltip .ht-sub { color: #cbd5e1; font-size: 0.68rem; }
+
+        #leaderLinesSvg {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 13;
+        }
+
+        body.clean-screen #topBar,
+        body.clean-screen .side-panel,
+        body.clean-screen #bottomBar {
+            display: none !important;
+        }
+        #exitCleanBtn {
+            display: none;
+            position: fixed;
+            top: max(10px, env(safe-area-inset-top));
+            right: 10px;
+            z-index: 100;
+            background: rgba(12, 18, 32, 0.92);
+            color: #00e5ff;
+            border: 1px solid #00e5ff;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        body.clean-screen #exitCleanBtn { display: block; }
+
+        @media (max-width: 860px) {
+            html { font-size: 16px; }
+            .desktop-only { display: none !important; }
+            #topBar { padding: 5px 6px; gap: 4px; }
+            .primary-tab { padding: 4px 7px; font-size: 0.66rem; }
+            .util-btn { padding: 4px 6px; font-size: 0.68rem; }
+            .callout-card, .callout-card.route-pin-card { width: min(172px, 46vw); padding: 4px 6px; border-radius: 6px; }
+            .callout-card strong { font-size: 0.64rem; line-height: 1.15; }
+            .callout-card span.sub { font-size: 0.58rem; line-height: 1.12; }
+            .side-panel {
+                top: auto;
+                left: 8px !important;
+                right: 8px !important;
+                bottom: calc(var(--safe-bottom) + 4px);
+                width: auto;
+                max-height: 55vh;
+                border-radius: 14px;
+            }
+            #leftPanel.collapsed,
+            #routePanel.collapsed,
+            #navigatorPanel.collapsed,
+            #rightPanel.collapsed {
+                transform: translateY(120%);
+                opacity: 0;
+                pointer-events: none;
+            }
+            #bottomBar { padding: 6px 8px; gap: 5px; }
+            .view-stepper-row { flex-wrap: wrap; }
+            .view-type-group { width: 100%; justify-content: space-between; }
+            .vtype-btn { flex: 1; text-align: center; padding: 5px 4px; font-size: 0.67rem; }
+            .stepper-controls { width: 100%; }
+            .bottom-secondary-row { flex-direction: column; gap: 4px; }
+            .cal-tabs { width: 100%; justify-content: space-between; }
+            .cal-tab { flex: 1; text-align: center; padding: 4px 4px; font-size: 0.67rem; }
+            #semanticReadout { width: 100%; text-align: center; font-size: 0.68rem; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+                "three/examples/jsm/controls/OrbitControls.js": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js",
+                "three/examples/jsm/postprocessing/EffectComposer.js": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/postprocessing/EffectComposer.js",
+                "three/examples/jsm/postprocessing/RenderPass.js": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/postprocessing/RenderPass.js",
+                "three/examples/jsm/postprocessing/UnrealBloomPass.js": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/postprocessing/UnrealBloomPass.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="canvasContainer"></div>
+    <div id="hoverTooltip"></div>
+    <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+    <div id="topBar">
+        <div class="main-tabs-bar">
+            <button class="primary-tab active-3d" id="tab3DModel">🌐 Томография S₁ (32 ракурса)</button>
+            <button class="primary-tab route-tab-highlight" id="tabRouteMap">🧭 Маршрут перелома</button>
+            <button class="primary-tab nav-tab-highlight" id="tabLprNav">🏛 Навигатор ЛПР (Цепочки имён)</button>
+        </div>
+        <div class="sub-toolbar">
+            <button class="util-btn active" id="btnLabelsTop">Указатели</button>
+            <button class="util-btn" id="btnAutoRotate">↻</button>
+            <button class="util-btn" id="btnToggleInfo">Математика S₁</button>
+            <button class="util-btn" id="btnToggleSettings">☰ Матрица Рубанова (Д1–Д6)</button>
+            <button class="util-btn desktop-only" id="btnCleanScreen">Без UI</button>
+        </div>
+    </div>
+
+    <button id="exitCleanBtn">✕ UI</button>
+
+    <!-- ВКЛАДКА 3: НАВИГАТОР УПРАВЛЕНЧЕСКИХ РЕШЕНИЙ ЛПР (РУБАНОВ × СФИРАЛЬ S₁ × МАСЛЕННИКОВ) -->
+    <div class="side-panel collapsed" id="navigatorPanel">
+        <div class="panel-head" style="color:#00ffaa;">
+            <span>🏛 Навигатор ЛПР · Цепочки имён</span>
+            <button class="collapse-btn" id="collapseNavBtn">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="ctrl-group" style="border-color:rgba(0,255,170,0.45);">
+                <div class="ctrl-title">
+                    <span>Типовые управленческие сценарии</span>
+                    <button class="mini-btn" id="btnImportJson" style="flex:0; padding:3px 7px; font-size:0.65rem; border-color:#38bdf8; color:#93c5fd;" title="Загрузить внешний JSON-граф Масленникова">📂 JSON</button>
+                </div>
+                <div class="preset-row" id="lprPresetsRow">
+                    <button class="mini-btn active" data-lpr-preset="crisis">1. Выход из тупика</button>
+                    <button class="mini-btn" data-lpr-preset="breakthrough">2. Рывок внедрения</button>
+                    <button class="mini-btn" data-lpr-preset="consolidation">3. Жёсткая сборка</button>
+                </div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title">
+                    <span>Текущий узел принятия решения</span>
+                    <span id="lprStepCounter" style="color:#facc15;">Шаг 1</span>
+                </div>
+                <div class="sem-card" style="border-color:#00ffaa;">
+                    <div class="sem-main" id="lprCurrentVertexTitle">V2 «Система» [Реальность · Онтология]</div>
+                    <div class="antipode-box" id="lprPeriodBox"></div>
+                    <div class="lpr-directive-box" id="lprDirectiveBox"></div>
+                </div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title">
+                    <span>Выбор следующего хода (Полифуркация)</span>
+                    <span id="lprDofBadge" style="color:#38bdf8;">Степень свободы: 6</span>
+                </div>
+                <div id="lprSfiralJumpContainer"></div>
+                <div style="font-size:0.68rem; color:#94a3b8; margin-top:2px;">
+                    Эволюционные ходы по рёбрам икосаэдра (пройденные узлы заблокированы по правилу невозврата):
+                </div>
+                <div id="lprEdgesContainer" style="display:flex; flex-direction:column; gap:5px;"></div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title">
+                    <span>Собранная цепочка имён и актов</span>
+                    <span id="lprInversionCount" style="color:#f87171;">Инверсий: 0</span>
+                </div>
+                <div class="chain-pills-wrap" id="lprChainBreadcrumbs"></div>
+                <div class="preset-row" style="margin-top:4px;">
+                    <button class="mini-btn" id="btnLprUndo">↩ Шаг назад</button>
+                    <button class="mini-btn" id="btnLprReset">↺ Сброс цепи</button>
+                    <button class="mini-btn" id="btnLprExport" style="border-color:#00ffaa; color:#6ee7b7;">💾 Экспорт</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 2: ФАЗОВО-КИНЕМАТИЧЕСКИЙ МАРШРУТ ПЕРЕЛОМА (РАЗДЕЛ 5.2 ПУБЛИКАЦИИ) -->
+    <div class="side-panel collapsed" id="routePanel">
+        <div class="panel-head" style="color:#fde047;">
+            <span>🧭 Фазовый маршрут S₁ (икосаэдр В. А. Рубанова)</span>
+            <button class="collapse-btn" id="collapseRouteBtn">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="important-note" style="border-color:#facc15; border-left-color:#ef4444;">
+                <strong>Одиночная открытая Сфираль S₁ (s ∈ [−1, +1], k_z = 7/9)</strong>
+                • <b style="color:#94a3b8;">Чёрный виток s ∈ [−1; −0,2] (R₀):</b> от начала СВО (воля лукавого выбора) через кризис 2026 к барьеру безысходности;<br>
+                • <b style="color:#f87171;">Красная S-петля s ∈ [−0,2; +0,2] (0,5·R₀):</b> инверсия хиральности через центр равновесия (0,0,0) и сжатие времени;<br>
+                • <b style="color:#60a5fa;">Синий виток s ∈ [+0,2; +1] (R₀):</b> восходящий переход к Царству Правды (полюс P₊).
+            </div>
+
+            <div class="time-density-meter">
+                <div class="slider-label">
+                    <span>Фазовый параметр s ∈ [−1, +1]:</span>
+                    <strong id="routePhaseVal" style="color:#fde047;">s = 0.00 · Перелом</strong>
+                </div>
+                <input type="range" id="rngRoutePhase" min="-1" max="1" step="0.01" value="0">
+                <div class="slider-label" style="font-size:0.69rem; color:#94a3b8;">
+                    <span>Радиус кривизны: <b id="routeScaleVal" style="color:#f87171;">0,5 · R₀</b></span>
+                    <span>Плотность ρ(s): <b id="routeDensityVal" style="color:#facc15;">100% (сжатие времени)</b></span>
+                </div>
+                <div class="density-bar-bg">
+                    <div class="density-bar-fill" id="routeDensityBar" style="width:100%;"></div>
+                </div>
+            </div>
+
+            <div class="ctrl-title"><span>7 контрольных указателей маршрута (нажмите для перехода)</span></div>
+            <div id="routeWaypointsList" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title"><span>Кинематическое сканирование маршрута</span></div>
+                <div class="preset-row">
+                    <button class="mini-btn" id="btnRoutePlay">▶ Пуск по маршруту</button>
+                    <button class="mini-btn" id="btnRouteReset">↺ В начало (s = −1)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ: АНАЛИТИЧЕСКАЯ МОДЕЛЬ S1 И БАЗИС 32 ПРОЕКЦИЙ -->
+    <div class="side-panel collapsed" id="leftPanel">
+        <div class="panel-head">
+            <span>Аналитическая модель S₁ (k_z = 7/9)</span>
+            <button class="collapse-btn" id="collapseLeftBtn">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="important-note">
+                <strong>Каноническая параметризация одиночной Сфирали S₁</strong>
+                • <b>r_S1(s) = diag(λ, λ, 7/9·λ) · r₀(s)</b> при <b>R₀ = 70</b>, <b>H₀ = 180</b>, <b>λ = R_ico / (R₀√2)</b>;<br>
+                • Внешние витки <b>u ∈ [0; 0,8]</b> (|s| ∈ [0,2; 1,0]): угол <b>2,5·π·u</b>, радиус <b>R₀</b>;<br>
+                • Внутренняя S-петля <b>u ∈ (0,8; 1]</b> (|s| ∈ [0; 0,2]): угол <b>φ = 5·π·(u − 0,8)</b>, полувитки радиуса <b>0,5·R₀</b> с проходом через центр <b>(0,0,0)</b>;<br>
+                • Локальная ось <b>a_loc = (1, 0, 1)/√2</b> совмещается кватернионом <b>q_mount</b> с выбранной диагональю икосаэдра <b>V_d ↔ V_{d+6}</b>;<br>
+                • <b>7 инвариантных узлов:</b> s_n ∈ {−1,0; −0,7010805; −0,4610043; 0,0; +0,4610043; +0,7010805; +1,0} и <b>21 мерное кольцо</b> s_k = k/10.
+            </div>
+            <div class="important-note" style="border-left-color:#38bdf8;">
+                <strong>32-ракурсный базис томографии (группа симметрии I_h)</strong>
+                • <b>12 вершин (шапки 5Δ, симметрия C₅):</b> 2 аксиальные полюсные розетки (0° / 180°) и 10 неаксиальных вершинных проекций (63,43° / 116,57°);<br>
+                • <b>20 треугольных граней (триады, симметрия C₃):</b> 10 приполюсных граней в шапках P₊, P₋ (37,38° / 142,62°) и 10 экваториальных граней пояса (79,19° / 100,81°).
+            </div>
+        </div>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ: 12 ЯДЕРНЫХ ВЕРШИН И 6 ДИАГОНАЛЕЙ В. А. РУБАНОВА -->
+    <div class="side-panel collapsed" id="rightPanel">
+        <div class="panel-head">
+            <span>Матрица В. А. Рубанова (12 вершин · 4 триады)</span>
+            <button class="collapse-btn" id="collapseRightBtn">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="ctrl-group">
+                <div class="ctrl-title">
+                    <span>Полярная диагональ (Д1–Д6)</span>
+                    <span id="diagBadge" style="color:#00ffaa;">Д1 (V1 ↔ V7)</span>
+                </div>
+                <div class="preset-row" id="diagSelectorRow">
+                    <button class="mini-btn active" data-diag="0">Д1</button>
+                    <button class="mini-btn" data-diag="1">Д2</button>
+                    <button class="mini-btn" data-diag="2">Д3</button>
+                    <button class="mini-btn" data-diag="3">Д4</button>
+                    <button class="mini-btn" data-diag="4">Д5</button>
+                    <button class="mini-btn" data-diag="5">Д6</button>
+                </div>
+
+                <div class="ctrl-title" style="margin-top:3px;">
+                    <span>Метафизическая триада (I–IV)</span>
+                    <span id="activeAxisBadge" style="color:#38bdf8;">РЕАЛЬНОСТЬ</span>
+                </div>
+                <div class="preset-row" id="axisSelectorRow">
+                    <button class="mini-btn active" data-axis="0">I. Реальность</button>
+                    <button class="mini-btn" data-axis="1">II. Разум</button>
+                    <button class="mini-btn" data-axis="2">III. Знание</button>
+                    <button class="mini-btn" data-axis="3">IV. Сознание</button>
+                </div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title"><span>6 диагоналей антиподов (кросс-триадные пучки)</span></div>
+                <div class="center-eq-banner" id="centerInvariantBanner">Триада I «Реальность» (Онтология): Вещь — Система — Объект · Полюс: Природа</div>
+                <div class="ornament-table" id="ornamentTable"></div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title">
+                    <span>Паспорт диагонали / проекции</span>
+                    <span id="selectedFaceBadge" style="color:#c084fc;">V1 ↔ V7</span>
+                </div>
+                <div class="sem-card">
+                    <div class="sem-main" id="panelDiagTitle">Д1: Вещь ↔ Явление</div>
+                    <div class="antipode-box" id="antipodeReadout"></div>
+                    <div class="proj-class-box" id="projClassReadout"></div>
+                    <div class="sem-sub" id="panelNodeDesc"></div>
+                </div>
+            </div>
+
+            <div class="ctrl-group">
+                <div class="ctrl-title"><span>Слои визуализации</span></div>
+                <div class="toggle-row">
+                    <span>Трёхэтапный маршрут (Чёрн./Красн./Син.)</span>
+                    <button class="switch-btn" id="btnRouteOverlay">ВКЛ</button>
+                </div>
+                <div class="toggle-row">
+                    <span>Полярные шапки 5Δ и вершины (12)</span>
+                    <button class="switch-btn" id="tglCornerSpheres">ВКЛ</button>
+                </div>
+                <div class="toggle-row">
+                    <span>21 мерное кольцо масштаба 1 : 0,5</span>
+                    <button class="switch-btn" id="tglScaleTicksPanel">ВКЛ</button>
+                </div>
+                <div class="toggle-row">
+                    <span>7 инвариантных узлов s_n на S₁</span>
+                    <button class="switch-btn" id="tgl7Nodes">ВКЛ</button>
+                </div>
+                <div class="toggle-row">
+                    <span>Подсказка при наведении на вершины</span>
+                    <button class="switch-btn" id="tglHover12Panel">ВКЛ</button>
+                </div>
+                <div class="toggle-row">
+                    <span>6 диагоналей симметрии икосаэдра</span>
+                    <button class="switch-btn off" id="tglSymAxes">ВЫКЛ</button>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label">
+                        <span>Масштаб икосаэдра (σ_ico)</span>
+                        <strong id="valIcoScale">1.15×</strong>
+                    </div>
+                    <input type="range" id="rngIcoScale" min="0.75" max="1.65" step="0.05" value="1.15">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label">
+                        <span>Толщина контура Сфирали S₁</span>
+                        <strong id="valTube">0.65</strong>
+                    </div>
+                    <input type="range" id="rngTube" min="0.25" max="1.4" step="0.05" value="0.65">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- НИЖНЯЯ ПАНЕЛЬ -->
+    <div id="bottomBar">
+        <div class="view-stepper-row">
+            <div class="view-type-group">
+                <button class="vtype-btn active" id="btnViewFree">Свободно</button>
+                <button class="vtype-btn" id="btnViewVertex">Вершины (12)</button>
+                <button class="vtype-btn" id="btnViewFace">Грани (20)</button>
+            </div>
+            <div class="stepper-controls">
+                <button class="step-arrow" id="btnStepPrev" title="Предыдущий ракурс">◀</button>
+                <div class="view-status-pill" id="cameraViewStatus">Сфираль S₁ · Полярные шапки V1 (5Δ) ↔ V7 (5Δ)</div>
+                <button class="step-arrow" id="btnStepNext" title="Следующий ракурс">▶</button>
+            </div>
+        </div>
+
+        <div class="bottom-secondary-row">
+            <div class="cal-tabs">
+                <button class="cal-tab" data-focus="reset">Сброс</button>
+                <button class="cal-tab" data-focus="black">Чёрн. (R₀)</button>
+                <button class="cal-tab" data-focus="red" style="border-color:#ef4444; color:#fca5a5;">Красн. (0,5·R₀)</button>
+                <button class="cal-tab" data-focus="blue" style="border-color:#3b82f6; color:#93c5fd;">Син. (R₀)</button>
+            </div>
+            <div id="semanticReadout">Д1 · Онтолого-гносеологический пучок · Явление (P₋) ↔ [S-инверсия 0,5·R₀] ↔ Вещь (P₊)</div>
+        </div>
+    </div>
+
+    <svg id="leaderLinesSvg"></svg>
+    <div id="labelsLayer"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+
+        let layoutSafeTop = 74;
+        let layoutSafeBottom = 114;
+
+        function syncLayoutBounds() {
+            const topBarEl = document.getElementById('topBar');
+            const bottomBarEl = document.getElementById('bottomBar');
+            if (topBarEl) {
+                const rect = topBarEl.getBoundingClientRect();
+                layoutSafeTop = Math.ceil(rect.bottom + 6);
+                document.documentElement.style.setProperty('--safe-top', `${layoutSafeTop}px`);
+            }
+            if (bottomBarEl) {
+                const rect = bottomBarEl.getBoundingClientRect();
+                layoutSafeBottom = Math.ceil(window.innerHeight - rect.top + 6);
+                document.documentElement.style.setProperty('--safe-bottom', `${layoutSafeBottom}px`);
+            }
+        }
+
+        const layoutObserver = new ResizeObserver(() => syncLayoutBounds());
+        layoutObserver.observe(document.getElementById('topBar'));
+        layoutObserver.observe(document.getElementById('bottomBar'));
+        window.addEventListener('load', syncLayoutBounds);
+        syncLayoutBounds();
+
+        // =========================================================================
+        // 1. КАНОНИЧЕСКАЯ РАЗМЕТКА 12 ВЕРШИН ИКОСАЭДРА ПО В. А. РУБАНОВУ
+        // =========================================================================
+        const RUBANOV_FACETS = [
+            { id: 'I',   facetName: 'Реальность', discipline: 'Онтология',   poleName: 'Природа',  triad: ['Вещь', 'Система', 'Объект'] },
+            { id: 'II',  facetName: 'Разум',      discipline: 'Психология',  poleName: 'Общество', triad: ['Автономия', 'Участник', 'Социум'] },
+            { id: 'III', facetName: 'Знание',     discipline: 'Гносеология', poleName: 'Язык',     triad: ['Явление', 'Образ', 'Идея'] },
+            { id: 'IV',  facetName: 'Сознание',   discipline: 'Аксиология',  poleName: 'Культура', triad: ['Субъект', 'Проект', 'Организация'] }
+        ];
+
+        const RUBANOV_12_NUCLEAR_VERTICES = [
+            {
+                word: 'Вещь', triad: 'Реальность', discipline: 'Онтология', anchorPeriod: 'P01',
+                actType: 'Акт материальной фиксации и инвентаризации',
+                directive: 'Закрепить физический баланс ресурсов, производственных мощностей и материальных активов без бумажных приписок.'
+            },
+            {
+                word: 'Система', triad: 'Реальность', discipline: 'Онтология', anchorPeriod: 'P02',
+                actType: 'Постановление о контуре управления и регламенте',
+                directive: 'Проверить целостность контура управления: при разрыве связи верхов и низов или исчерпании регламента применить S-разворот к «Образу» или «Явлению».'
+            },
+            {
+                word: 'Объект', triad: 'Реальность', discipline: 'Онтология', anchorPeriod: 'P03',
+                actType: 'Распоряжение об адресном выделении объекта',
+                directive: 'Определить конкретный отраслевой или территориальный объект приложения сил и закрепить за ним паспорт показателей.'
+            },
+            {
+                word: 'Автономия', triad: 'Разум', discipline: 'Психология', anchorPeriod: 'P07',
+                actType: 'Решение о хозяйственной и кадровой самостоятельности',
+                directive: 'Снять избыточную мелочную опеку на местах; делегировать оперативные права ответственным руководителям в рамках целевого коридора.'
+            },
+            {
+                word: 'Участник', triad: 'Разум', discipline: 'Психология', anchorPeriod: 'P10',
+                actType: 'Регламент допуска и мотивации исполнителей',
+                directive: 'Соблюсти правило уместности Масленникова: совместить задачу приказа с реальным интересом и компетенцией участников.'
+            },
+            {
+                word: 'Социум', triad: 'Разум', discipline: 'Психология', anchorPeriod: 'P11',
+                actType: 'Общественный / межтерриториальный договор',
+                directive: 'Обеспечить согласование интересов социальных групп и территорий; удерживать долю инициаторов и исполнителей в пропорции от 1:2 до 2:1.'
+            },
+            {
+                word: 'Явление', triad: 'Знание', discipline: 'Гносеология', anchorPeriod: 'P13',
+                actType: 'Акт ревизии и объективного аудита фактов',
+                directive: 'Отсечь имитацию отчётности: зафиксировать реальную картину обстановки «как есть» до принятия новых программных решений.'
+            },
+            {
+                word: 'Образ', triad: 'Знание', discipline: 'Гносеология', anchorPeriod: 'P18',
+                actType: 'Концепция / целевая модель результата',
+                directive: 'Сформулировать целостный образ будущего состояния системы, понятный каждому уровню управления.'
+            },
+            {
+                word: 'Идея', triad: 'Знание', discipline: 'Гносеология', anchorPeriod: 'P20',
+                actType: 'Стратегическая директива / базовый замысел',
+                directive: 'Задать смысловой вектор и главный принцип отбора решений, отсекающий второстепенные и тупиковые ветви.'
+            },
+            {
+                word: 'Субъект', triad: 'Сознание', discipline: 'Аксиология', anchorPeriod: 'P24',
+                actType: 'Указ о наделении персональными полномочиями',
+                directive: 'Назначить ответственного носителя воли (штабного лидера) с прямым правом принятия решений в точке перелома.'
+            },
+            {
+                word: 'Проект', triad: 'Сознание', discipline: 'Аксиология', anchorPeriod: 'P28',
+                actType: 'Постановление о запуске целевого проекта',
+                directive: 'Перевести замысел в дорожную карту с жёсткими контрольными точками, бюджетом и сроками исполнения.'
+            },
+            {
+                word: 'Организация', triad: 'Сознание', discipline: 'Аксиология', anchorPeriod: 'P32',
+                actType: 'Устав / приказ о создании штабной структуры',
+                directive: 'Собрать устойчивую организационную структуру под задачу; в точке 6-лучевой развилки отсечь ветви, не обеспеченные ресурсом.'
+            }
+        ];
+
+        // =========================================================================
+        // 2. ДИНАМИЧЕСКИЙ ГРАФ ПОЛИФУРКАЦИЙ В. Г. МАСЛЕННИКОВА (36 ПЕРИОДОВ ВЭНЬ-ВАНА)
+        // =========================================================================
+        const KING_WEN_36_PERIODS = [
+            { id: 'P01', period_number: 1,  hexagrams: [1],      label: '1 Цянь',        trigram: '☷', trigram_name: 'Исполнение (Kun)',    dof: 3, inversion: true,  next_classical: 'P02', branches: ['P02', 'P13', 'P26'] },
+            { id: 'P02', period_number: 2,  hexagrams: [2],      label: '2 Кунь',        trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 6, inversion: true,  next_classical: 'P03', branches: ['P03', 'P09', 'P11', 'P13', 'P20', 'P29'] },
+            { id: 'P03', period_number: 3,  hexagrams: [3, 4],   label: '3–4 Чжунь/Мэн', trigram: '☰', trigram_name: 'Творчество (Qian)',   dof: 4, inversion: false, next_classical: 'P04', branches: ['P04', 'P06', 'P07', 'P14'] },
+            { id: 'P04', period_number: 4,  hexagrams: [5, 6],   label: '5–6 Сюй/Сун',   trigram: '☷', trigram_name: 'Исполнение (Kun)',    dof: 4, inversion: false, next_classical: 'P05', branches: ['P05', 'P11', 'P13', 'P21'] },
+            { id: 'P05', period_number: 5,  hexagrams: [7, 8],   label: '7–8 Ши/Би',     trigram: '☰', trigram_name: 'Творчество (Qian)',   dof: 3, inversion: true,  next_classical: 'P06', branches: ['P06', 'P08', 'P25'] },
+            { id: 'P06', period_number: 6,  hexagrams: [9, 10],  label: '9–10 Сяо-чу',   trigram: '☰', trigram_name: 'Творчество (Qian)',   dof: 4, inversion: false, next_classical: 'P07', branches: ['P07', 'P08', 'P14', 'P25'] },
+            { id: 'P07', period_number: 7,  hexagrams: [11, 12], label: '11–12 Тай/Пи',  trigram: '☲', trigram_name: 'Сцепление (Li)',      dof: 5, inversion: true,  next_classical: 'P08', branches: ['P08', 'P12', 'P18', 'P28', 'P36'] },
+            { id: 'P08', period_number: 8,  hexagrams: [13, 14], label: '13–14 Тун-жэнь',trigram: '☶', trigram_name: 'Пребывание (Gen)',    dof: 4, inversion: false, next_classical: 'P09', branches: ['P09', 'P13', 'P23', 'P29'] },
+            { id: 'P09', period_number: 9,  hexagrams: [15, 16], label: '15–16 Цянь/Юй', trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 5, inversion: false, next_classical: 'P10', branches: ['P10', 'P12', 'P14', 'P24', 'P29'] },
+            { id: 'P10', period_number: 10, hexagrams: [17, 18], label: '17–18 Суй/Гу',   trigram: '☱', trigram_name: 'Разрешение (Dui)',    dof: 4, inversion: true,  next_classical: 'P11', branches: ['P11', 'P27', 'P30', 'P32'] },
+            { id: 'P11', period_number: 11, hexagrams: [19, 20], label: '19–20 Линь/Гуань',trigram: '☳', trigram_name: 'Возбуждение (Zhen)', dof: 5, inversion: false, next_classical: 'P12', branches: ['P12', 'P13', 'P15', 'P24', 'P31'] },
+            { id: 'P12', period_number: 12, hexagrams: [21, 22], label: '21–22 Ши-хо',   trigram: '☷', trigram_name: 'Исполнение (Kun)',    dof: 4, inversion: false, next_classical: 'P13', branches: ['P13', 'P21', 'P26', 'P35'] },
+            { id: 'P13', period_number: 13, hexagrams: [23, 24], label: '23–24 Бо/Фу',    trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 6, inversion: true,  next_classical: 'P14', branches: ['P14', 'P15', 'P20', 'P24', 'P29', 'P31'] },
+            { id: 'P14', period_number: 14, hexagrams: [25, 26], label: '25–26 У-ван',   trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 4, inversion: false, next_classical: 'P15', branches: ['P15', 'P24', 'P29', 'P31'] },
+            { id: 'P15', period_number: 15, hexagrams: [27],     label: '27 И',          trigram: '☴', trigram_name: 'Утончение (Xun)',     dof: 2, inversion: true,  next_classical: 'P16', branches: ['P16', 'P32'] },
+            { id: 'P16', period_number: 16, hexagrams: [28],     label: '28 Да-го',      trigram: '☵', trigram_name: 'Погружение (Kan)',    dof: 3, inversion: true,  next_classical: 'P17', branches: ['P17', 'P23', 'P33'] },
+            { id: 'P17', period_number: 17, hexagrams: [29],     label: '29 Кань',       trigram: '☲', trigram_name: 'Сцепление (Li)',      dof: 3, inversion: true,  next_classical: 'P18', branches: ['P18', 'P28', 'P36'] },
+            { id: 'P18', period_number: 18, hexagrams: [30],     label: '30 Ли',         trigram: '☶', trigram_name: 'Пребывание (Gen)',    dof: 3, inversion: true,  next_classical: 'P19', branches: ['P19', 'P23', 'P29'] },
+            { id: 'P19', period_number: 19, hexagrams: [31, 32], label: '31–32 Сянь/Хэн',trigram: '☶', trigram_name: 'Пребывание (Gen)',    dof: 4, inversion: false, next_classical: 'P20', branches: ['P20', 'P23', 'P29', 'P35'] },
+            { id: 'P20', period_number: 20, hexagrams: [33, 34], label: '33–34 Дунь',    trigram: '☷', trigram_name: 'Исполнение (Kun)',    dof: 4, inversion: false, next_classical: 'P21', branches: ['P21', 'P26', 'P35', 'P02'] },
+            { id: 'P21', period_number: 21, hexagrams: [35, 36], label: '35–36 Цзинь/Мин-и',trigram: '☲', trigram_name: 'Сцепление (Li)',    dof: 4, inversion: false, next_classical: 'P22', branches: ['P22', 'P28', 'P30', 'P36'] },
+            { id: 'P22', period_number: 22, hexagrams: [37, 38], label: '37–38 Цзя-жэнь',trigram: '☶', trigram_name: 'Пребывание (Gen)',    dof: 3, inversion: false, next_classical: 'P23', branches: ['P23', 'P29', 'P35'] },
+            { id: 'P23', period_number: 23, hexagrams: [39, 40], label: '39–40 Цзянь/Цзе',trigram: '☶', trigram_name: 'Пребывание (Gen)',   dof: 4, inversion: false, next_classical: 'P24', branches: ['P24', 'P29', 'P35', 'P19'] },
+            { id: 'P24', period_number: 24, hexagrams: [41, 42], label: '41–42 Сунь/И',  trigram: '☰', trigram_name: 'Творчество (Qian)',   dof: 4, inversion: true,  next_classical: 'P25', branches: ['P25', 'P05', 'P06', 'P14'] },
+            { id: 'P25', period_number: 25, hexagrams: [43, 44], label: '43–44 Гуай/Гоу',trigram: '☷', trigram_name: 'Исполнение (Kun)',    dof: 4, inversion: false, next_classical: 'P26', branches: ['P26', 'P02', 'P11', 'P13'] },
+            { id: 'P26', period_number: 26, hexagrams: [45, 46], label: '45–46 Цуй/Шэн', trigram: '☵', trigram_name: 'Погружение (Kan)',    dof: 4, inversion: false, next_classical: 'P27', branches: ['P27', 'P17', 'P23', 'P33'] },
+            { id: 'P27', period_number: 27, hexagrams: [47, 48], label: '47–48 Кунь/Цзин',trigram: '☱', trigram_name: 'Разрешение (Dui)',   dof: 3, inversion: false, next_classical: 'P28', branches: ['P28', 'P10', 'P30'] },
+            { id: 'P28', period_number: 28, hexagrams: [49, 50], label: '49–50 Гэ/Дин',  trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 5, inversion: true,  next_classical: 'P29', branches: ['P29', 'P09', 'P13', 'P24', 'P31'] },
+            { id: 'P29', period_number: 29, hexagrams: [51, 52], label: '51–52 Чжэнь/Гэнь',trigram: '☶', trigram_name: 'Пребывание (Gen)',   dof: 4, inversion: false, next_classical: 'P30', branches: ['P30', 'P19', 'P23', 'P35'] },
+            { id: 'P30', period_number: 30, hexagrams: [53, 54], label: '53–54 Цзянь/Гуй-мэй',trigram: '☲', trigram_name: 'Сцепление (Li)',   dof: 6, inversion: false, next_classical: 'P31', branches: ['P31', 'P18', 'P21', 'P28', 'P36', 'P07'] },
+            { id: 'P31', period_number: 31, hexagrams: [55, 56], label: '55–56 Фэн/Люй', trigram: '☴', trigram_name: 'Утончение (Xun)',     dof: 3, inversion: false, next_classical: 'P32', branches: ['P32', 'P15', 'P33'] },
+            { id: 'P32', period_number: 32, hexagrams: [57, 58], label: '57–58 Сунь/Дуй',trigram: '☴', trigram_name: 'Утончение (Xun)',     dof: 3, inversion: false, next_classical: 'P33', branches: ['P33', 'P15', 'P31'] },
+            { id: 'P33', period_number: 33, hexagrams: [59, 60], label: '59–60 Хуань/Цзе',trigram: '☱', trigram_name: 'Разрешение (Dui)',   dof: 3, inversion: false, next_classical: 'P34', branches: ['P34', 'P10', 'P27'] },
+            { id: 'P34', period_number: 34, hexagrams: [61],     label: '61 Чжун-фу',    trigram: '☳', trigram_name: 'Возбуждение (Zhen)',  dof: 2, inversion: true,  next_classical: 'P35', branches: ['P35', 'P29'] },
+            { id: 'P35', period_number: 35, hexagrams: [62],     label: '62 Сяо-го',     trigram: '☲', trigram_name: 'Сцепление (Li)',      dof: 2, inversion: true,  next_classical: 'P36', branches: ['P36', 'P28'] },
+            { id: 'P36', period_number: 36, hexagrams: [63, 64], label: '63–64 Цзи-цзи/Вэй-цзи',trigram: '☰', trigram_name: 'Творчество (Qian)', dof: 3, inversion: true, next_classical: 'P01', branches: ['P01', 'P03', 'P24'] }
+        ];
+
+        // =========================================================================
+        // 3. 7 КОНТРОЛЬНЫХ УКАЗАТЕЛЕЙ ФАЗОВОГО МАРШРУТА ПЕРЕЛОМА (РАЗДЕЛ 5.2)
+        // =========================================================================
+        const ROUTE_WAYPOINTS = [
+            {
+                step: 1, s: -1.00, side: 'left', colorHex: '#cbd5e1', borderHex: '#334155', stageTag: 'ЧЁРНЫЙ (R₀)',
+                shortPin: '1. Начало СВО (воля лукавого выбора)', subPin: 'Старт P₋ (s = −1,0) · Чёрный виток R₀',
+                title: '1. Начало СВО (воля лукавого выбора)',
+                desc: 'Старт траектории в нижнем полюсе P₋ (5Δ). Запуск нисходящего инерционного движения на большом радиусе R₀.'
+            },
+            {
+                step: 2, s: -0.60, side: 'left', colorHex: '#94a3b8', borderHex: '#1e293b', stageTag: 'ЧЁРНЫЙ (R₀)',
+                shortPin: '2. Кризис 2026', subPin: 'Инерционный виток R₀ · Напряжение',
+                title: '2. Кризис 2026 (накопление напряжения)',
+                desc: 'Накопление системного напряжения при сохранении прежней хиральности и постоянного шага развёртки R₀.'
+            },
+            {
+                step: 3, s: -0.22, side: 'left', colorHex: '#f87171', borderHex: '#0f172a', stageTag: 'ТУПИК / БАРЬЕР',
+                shortPin: '3. Безысходность (s = −0,2)', subPin: 'Исчерпание витка R₀ перед S-петлёй',
+                title: '3. Безысходность (барьер s = −0,2)',
+                desc: 'Геометрический барьер исчерпания ресурса большого витка R₀ непосредственно перед точкой бифуркации u = 0,8.'
+            },
+            {
+                step: 4, s: -0.20, side: 'right', colorHex: '#ef4444', borderHex: '#ef4444', stageTag: 'КРАСНЫЙ (0,5·R₀)',
+                shortPin: '4. Вход в Сфираль перелома', subPin: 'Переход масштаба R₀ → 0,5·R₀ (u = 0,8)',
+                title: '4. Вход в Сфираль перелома (s = −0,2)',
+                desc: 'Скачкообразное уменьшение радиуса кривизны вдвое (R₀ → 0,5·R₀); начало зоны плотной упаковки событий.'
+            },
+            {
+                step: 5, s: 0.00, side: 'right', colorHex: '#facc15', borderHex: '#ef4444', stageTag: 'КРАСНЫЙ · ПЕРЕГИБ',
+                shortPin: '5. Перелом (0,0,0): смена хиральности', subPin: 'Центр равновесия · Перескок S-петли',
+                title: '5. Перелом (0,0,0): смена хиральности',
+                desc: 'Прохождение геометрического центра икосаэдра; перескок с левого полувитка 0,5·R₀ на правый полувиток 0,5·R₀ противоположной хиральности.'
+            },
+            {
+                step: 6, s: 0.20, side: 'right', colorHex: '#60a5fa', borderHex: '#3b82f6', stageTag: 'СИНИЙ (R₀)',
+                shortPin: '6. Выход на синий виток (s = +0,2)', subPin: 'Раскрытие масштаба 0,5·R₀ → R₀',
+                title: '6. Выход на синий виток (s = +0,2)',
+                desc: 'Обратное раскрытие радиуса (0,5·R₀ → R₀) уже в новой, инвертированной хиральности; переход к устойчивому подъёму.'
+            },
+            {
+                step: 7, s: 1.00, side: 'left', colorHex: '#38bdf8', borderHex: '#2563eb', stageTag: 'СИНИЙ (R₀)',
+                shortPin: '7. Царство Правды (полюс P₊)', subPin: 'Синий виток R₀ · Вершина-антипод',
+                title: '7. Царство Правды (полюс P₊)',
+                desc: 'Завершение фазового цикла в противоположной ядерной вершине-антиподе икосаэдра В. А. Рубанова.'
+            }
+        ];
+
+        const DIAGONAL_DESCRIPTIONS = [
+            'Гносеологическая фиксация (Явление) ↔ Онтологический исток (Вещь)',
+            'Ментальная проекция (Образ) ↔ Системная целостность (Система)',
+            'Смысловой конструкт (Идея) ↔ Предметная объективация (Объект)',
+            'Носитель сознания (Субъект) ↔ Биологическая единица разума (Автономия)',
+            'Целевая программа (Проект) ↔ Социальная включённость (Участник)',
+            'Институциональная форма (Организация) ↔ Коммуникативная общность (Социум)'
+        ];
+
+        const SFIRAL_7_NODES_S = [-1.0, -0.7010805, -0.4610043, 0.0, 0.4610043, 0.7010805, 1.0];
+
+        const state = {
+            viewTab: '3d', // '3d', 'route', 'navigator'
+            focusedStage: null,
+            cameraViewMode: 'free',
+            cameraVertexIdx: 0,
+            cameraFaceIdx: 0,
+            showCornerSpheres: true,
+            showScaleTicks: true,
+            showHover12: true,
+            showRouteOverlay: true,
+            show7Nodes: true,
+            showSymAxes: false,
+            showLabels: true,
+            autoRotate: false,
+            activeDiagIdx: 0,
+            activeAxisIdx: 0,
+            selectedFaceIdx: null,
+            hoveredVertexIdx: null,
+            icoScale: 1.15,
+            tubeRadius: 0.65,
+            bloomStrength: 0.35,
+            routePhaseS: 0.0,
+            routePlaying: false,
+            // Состояние Навигатора ЛПР
+            lprPreset: 'crisis',
+            lprChain: [
+                { vIdx: 1, periodId: 'P02', moveType: 'start' } // Старт: V2 Система (тупик старого регламента)
+            ],
+            customGraphPeriods: null
+        };
+
+        // =========================================================================
+        // 4. КАНОНИЧЕСКАЯ ГЕОМЕТРИЯ ОДИНОЧНОЙ ОТКРЫТОЙ СФИРАЛИ S₁
+        // =========================================================================
+        function evalHalfBranch(u, R0 = 70, H0 = 180) {
+            const z = (H0 / 2) * (1 - u);
+            if (u <= 0.8) {
+                const angle = 2.5 * Math.PI * u;
+                return new THREE.Vector3(R0 * Math.cos(angle), R0 * Math.sin(angle), z);
+            } else {
+                const phi = 5 * Math.PI * (u - 0.8);
+                return new THREE.Vector3(0.5 * R0 * (1 + Math.cos(phi)), 0.5 * R0 * Math.sin(phi), z);
+            }
+        }
+
+        function evalS1Raw(s, lambda = 1, kz = 7 / 9, R0 = 70, H0 = 180) {
+            const p = s >= 0 ? evalHalfBranch(1 - s, R0, H0) : evalHalfBranch(1 + s, R0, H0).negate();
+            return new THREE.Vector3(lambda * p.x, lambda * p.y, lambda * kz * p.z);
+        }
+
+        function buildS1OnIcosaAxis(axisDir, icoRadius) {
+            const R0 = 70;
+            const kz = 7 / 9;
+            const lambda = icoRadius / (R0 * Math.SQRT2);
+
+            const sfiralAxisLocal = new THREE.Vector3(1, 0, 1).normalize();
+            const targetAxisWorld = axisDir.clone().normalize();
+            const targetPoleWorld = targetAxisWorld.clone().multiplyScalar(icoRadius);
+
+            const qMount = new THREE.Quaternion().setFromUnitVectors(sfiralAxisLocal, targetAxisWorld);
+            const mountPt = (pt) => pt.clone().applyQuaternion(qMount);
+
+            const sampleCurve = (sStart, sEnd, steps) => {
+                const pts = [];
+                for (let i = 0; i <= steps; i++) {
+                    const s = sStart + (sEnd - sStart) * (i / steps);
+                    pts.push(mountPt(evalS1Raw(s, lambda, kz, R0)));
+                }
+                return pts;
+            };
+
+            const blackPts = sampleCurve(-1.0, -0.2, 110);
+            const redS1Pts = sampleCurve(-0.2,  0.0, 55);
+            const redS2Pts = sampleCurve( 0.0,  0.2, 55);
+            const bluePts  = sampleCurve( 0.2,  1.0, 110);
+
+            blackPts[0].copy(targetPoleWorld).negate();
+            bluePts[bluePts.length - 1].copy(targetPoleWorld);
+
+            const s1JoinMinus = mountPt(evalS1Raw(-0.2, lambda, kz, R0));
+            const s1Center    = mountPt(evalS1Raw( 0.0, lambda, kz, R0));
+            const s1JoinPlus  = mountPt(evalS1Raw( 0.2, lambda, kz, R0));
+
+            blackPts[blackPts.length - 1].copy(s1JoinMinus);
+            redS1Pts[0].copy(s1JoinMinus);
+            redS1Pts[redS1Pts.length - 1].copy(s1Center);
+            redS2Pts[0].copy(s1Center);
+            redS2Pts[redS2Pts.length - 1].copy(s1JoinPlus);
+            bluePts[0].copy(s1JoinPlus);
+
+            const evalAtS = (sVal) => {
+                if (sVal <= -1.0) return targetPoleWorld.clone().negate();
+                if (sVal >= 1.0) return targetPoleWorld.clone();
+                return mountPt(evalS1Raw(sVal, lambda, kz, R0));
+            };
+
+            const waypointPositions = ROUTE_WAYPOINTS.map(wp => ({
+                ...wp,
+                pos: evalAtS(wp.s)
+            }));
+
+            const nodes7Pts = SFIRAL_7_NODES_S.map((sVal, idx) => {
+                if (idx === 0) return targetPoleWorld.clone().negate();
+                if (idx === SFIRAL_7_NODES_S.length - 1) return targetPoleWorld.clone();
+                return evalAtS(sVal);
+            });
+
+            const scaleTicks = [];
+            for (let k = -10; k <= 10; k++) {
+                const sVal = k / 10;
+                const pos = evalAtS(sVal);
+                const eps = 0.004;
+                const pPrev = evalAtS(Math.max(-1, sVal - eps));
+                const pNext = evalAtS(Math.min(1, sVal + eps));
+                const tangent = pNext.sub(pPrev).normalize();
+                const isHalfScaleLoop = Math.abs(sVal) <= 0.2001;
+                scaleTicks.push({ sVal, pos, tangent, isHalfScaleLoop });
+            }
+
+            return {
+                blackPts, redS1Pts, redS2Pts, bluePts,
+                evalAtS, waypointPositions, nodes7Pts, scaleTicks,
+                s1JoinMinus, s1JoinPlus
+            };
+        }
+
+        function buildBaseIcosahedron(scaleFactor = 1.15) {
+            const icoRadius = 86 * scaleFactor;
+            const rawIco = new THREE.IcosahedronGeometry(icoRadius, 0);
+            const vPos = rawIco.attributes.position;
+            const uniqueVerts = [];
+            for (let i = 0; i < vPos.count; i++) {
+                const v = new THREE.Vector3().fromBufferAttribute(vPos, i);
+                if (!uniqueVerts.some(u => u.distanceTo(v) < 1e-3)) uniqueVerts.push(v);
+            }
+
+            const topTarget = new THREE.Vector3(0, 1, 0);
+            let bestVert = uniqueVerts[0].clone();
+            let bestDot = -Infinity;
+            for (const v of uniqueVerts) {
+                const d = v.clone().normalize().dot(topTarget);
+                if (d > bestDot) { bestDot = d; bestVert = v.clone(); }
+            }
+            const alignQuat = new THREE.Quaternion().setFromUnitVectors(bestVert.clone().normalize(), topTarget);
+            rawIco.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(alignQuat));
+
+            const alignedVerts = [];
+            const uPos = rawIco.attributes.position;
+            for (let i = 0; i < uPos.count; i++) {
+                const v = new THREE.Vector3().fromBufferAttribute(uPos, i);
+                if (!alignedVerts.some(u => u.distanceTo(v) < 1e-2)) alignedVerts.push(v);
+            }
+
+            alignedVerts.sort((a, b) => b.y - a.y);
+            const poleTop = alignedVerts[0].clone();
+
+            const upperRing = alignedVerts
+                .filter(v => v.distanceTo(poleTop) > 1.0 && v.y > 0.1)
+                .sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+
+            const ordered12Verts = [poleTop, ...upperRing];
+            for (let k = 0; k < 6; k++) ordered12Verts.push(ordered12Verts[k].clone().negate());
+
+            // Матрица смежности 12 вершин (5 ближайших соседей по рёбрам икосаэдра)
+            const vertexAdjacency = ordered12Verts.map((vA, i) => {
+                const dists = ordered12Verts
+                    .map((vB, j) => ({ idx: j, dist: vA.distanceTo(vB) }))
+                    .filter(item => item.idx !== i)
+                    .sort((a, b) => a.dist - b.dist);
+                return dists.slice(0, 5).map(item => item.idx);
+            });
+
+            return { rawIco, icoRadius, ordered12Verts, vertexAdjacency };
+        }
+
+        function classifyProjectionPattern(normalVec, isVertex) {
+            if (!icoData) {
+                return { group: 'I_h', className: 'Базовый обзор', angleText: '—', patternDesc: 'Свободная ориентация наблюдателя' };
+            }
+            const axisUnit = icoData.ordered12Verts[state.activeDiagIdx].clone().normalize();
+            const n = normalVec.clone().normalize();
+            const dot = THREE.MathUtils.clamp(n.dot(axisUnit), -1, 1);
+            const deg = THREE.MathUtils.radToDeg(Math.acos(dot));
+            const acuteDeg = Math.min(deg, 180 - deg);
+
+            if (isVertex) {
+                if (acuteDeg < 1.0) {
+                    const exactDeg = dot >= 0 ? '0° (полюс P₊)' : '180° (полюс P₋)';
+                    return {
+                        group: 'C₅',
+                        className: 'Аксиальная полюсная проекция',
+                        angleText: exactDeg,
+                        patternDesc: 'Концентрическая двухконтурная розетка R₀ и 0,5·R₀ (схождение 5Δ в полюсе)'
+                    };
+                }
+                return {
+                    group: 'C₅',
+                    className: 'Неаксиальная вершинная проекция',
+                    angleText: `${deg.toFixed(2).replace('.', ',')}°`,
+                    patternDesc: 'Косое боковое сечение: асимметричная чашеобразная петля с изломом в центре (0,0,0)'
+                };
+            } else {
+                if (acuteDeg < 55.0) {
+                    return {
+                        group: 'C₃',
+                        className: 'Приполюсная граневая проекция (шапка 5Δ)',
+                        angleText: `${deg.toFixed(2).replace('.', ',')}°`,
+                        patternDesc: 'Трёхлепестковая спиральная конфигурация со смещённым фокусом S-петли'
+                    };
+                }
+                return {
+                    group: 'C₃',
+                    className: 'Экваториальная граневая проекция (пояс)',
+                    angleText: `${deg.toFixed(2).replace('.', ',')}°`,
+                    patternDesc: 'Поперечный разрез: S-образная волна со сменой хиральности в центре (0,0,0)'
+                };
+            }
+        }
+
+        // =========================================================================
+        // 5. СЦЕНА THREE.JS
+        // =========================================================================
+        const container = document.getElementById('canvasContainer');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x060911, 0.001);
+
+        const isMobileInit = window.innerWidth <= 860;
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 4000);
+        camera.position.set(isMobileInit ? 215 : 170, isMobileInit ? 120 : 98, isMobileInit ? 295 : 232);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.target.set(0, 0, 0);
+
+        let cameraAnimGoalPos = null;
+        let cameraAnimGoalTarget = null;
+        let cameraAnimGoalUp = null;
+
+        controls.addEventListener('start', () => {
+            cameraAnimGoalPos = null;
+            cameraAnimGoalTarget = null;
+            cameraAnimGoalUp = null;
+        });
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            state.bloomStrength,
+            0.55,
+            0.2
+        );
+        composer.addPass(bloomPass);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(140, 220, 180);
+        scene.add(dirLight);
+
+        const activeSfiralGroup = new THREE.Group();
+        const routeArrowsGroup = new THREE.Group();
+        const routeWaypointsGroup = new THREE.Group();
+        const lprChainGroup = new THREE.Group();
+        const scaleTicksGroup = new THREE.Group();
+        const nodes7Group = new THREE.Group();
+        const joinMarkersGroup = new THREE.Group();
+        const cornerSpheresGroup = new THREE.Group();
+        const poleCapsGroup = new THREE.Group();
+        const symAxesGroup = new THREE.Group();
+        const icosaGroup = new THREE.Group();
+        scene.add(
+            activeSfiralGroup,
+            routeArrowsGroup,
+            routeWaypointsGroup,
+            lprChainGroup,
+            scaleTicksGroup,
+            nodes7Group,
+            joinMarkersGroup,
+            cornerSpheresGroup,
+            poleCapsGroup,
+            symAxesGroup,
+            icosaGroup
+        );
+
+        const routeCursorGroup = new THREE.Group();
+        const routeCursorSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(4.4, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        const routeCursorRing = new THREE.Mesh(
+            new THREE.RingGeometry(5.6, 7.6, 32),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+        );
+        routeCursorGroup.add(routeCursorSphere, routeCursorRing);
+        routeCursorGroup.visible = false;
+        scene.add(routeCursorGroup);
+
+        const coreGroup = new THREE.Group();
+        const coreSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(3.6, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        const coreHalo = new THREE.Mesh(
+            new THREE.SphereGeometry(7.8, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28 })
+        );
+        const coreRing = new THREE.Mesh(
+            new THREE.RingGeometry(9.8, 11.2, 48),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+        );
+        coreGroup.add(coreSphere, coreHalo, coreRing);
+        scene.add(coreGroup);
+
+        let icoData = null;
+        let currentSfiralData = null;
+        let icoFaceData = [];
+        let icoFaceMeshes = [];
+        let icoFaceHighlightMesh = null;
+        let allVertices3D = [];
+        let vertexHitMeshes = [];
+        let symLines = [];
+        let currentJoinTargetsWorld = [];
+
+        function createStyledTube(points, colorHex, radius, opacity = 0.95, outerRimHex = null) {
+            const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5);
+            const group = new THREE.Group();
+            const coreGeo = new THREE.TubeGeometry(curve, Math.max(points.length * 2, 90), radius, 14, false);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                transparent: opacity < 0.999,
+                opacity,
+                depthWrite: opacity >= 0.95
+            });
+            group.add(new THREE.Mesh(coreGeo, coreMat));
+
+            if (outerRimHex !== null) {
+                const rimGeo = new THREE.TubeGeometry(curve, Math.max(points.length * 2, 90), radius * 1.62, 14, false);
+                const rimMat = new THREE.MeshBasicMaterial({
+                    color: outerRimHex,
+                    transparent: true,
+                    opacity: Math.max(0.16, opacity * 0.48),
+                    depthWrite: false
+                });
+                group.add(new THREE.Mesh(rimGeo, rimMat));
+            }
+            return { group, curve };
+        }
+
+        function addDirectionArrows(curve, count, coneColorHex, rimColorHex = null, scale = 1.05) {
+            for (let i = 1; i <= count; i++) {
+                const u = i / (count + 1);
+                const pt = curve.getPointAt(u);
+                const tangent = curve.getTangentAt(u).normalize();
+                const coneGeo = new THREE.ConeGeometry(1.75 * scale, 4.6 * scale, 12);
+                const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: coneColorHex }));
+                cone.position.copy(pt);
+                cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+                routeArrowsGroup.add(cone);
+
+                if (rimColorHex !== null) {
+                    cone.add(new THREE.LineSegments(new THREE.EdgesGeometry(coneGeo), new THREE.LineBasicMaterial({ color: rimColorHex })));
+                }
+            }
+        }
+
+        function getVertexSemanticInfo(vIdx) {
+            const diagIdx = vIdx % 6;
+            const antipodeIdx = (vIdx + 6) % 12;
+            const vMeta = RUBANOV_12_NUCLEAR_VERTICES[vIdx];
+            const antiMeta = RUBANOV_12_NUCLEAR_VERTICES[antipodeIdx];
+            const beamName = diagIdx < 3
+                ? 'Онтолого-гносеологический пучок (Д1–Д3): Знание ↔ Реальность'
+                : 'Психолого-аксиологический пучок (Д4–Д6): Сознание ↔ Разум';
+
+            return {
+                vIdx, diagIdx, isTop: vIdx < 6,
+                word: vMeta.word, triadName: vMeta.triad, discipline: vMeta.discipline,
+                actType: vMeta.actType, directive: vMeta.directive, anchorPeriod: vMeta.anchorPeriod,
+                antipodeIdx, antiWord: antiMeta.word, antiTriadName: antiMeta.triad, antiDiscipline: antiMeta.discipline,
+                beamName, layer: DIAGONAL_DESCRIPTIONS[diagIdx]
+            };
+        }
+
+        function getFaceTriadInfo(faceIdx) {
+            const f = icoFaceData[faceIdx];
+            if (!f) return null;
+            const triad = f.vertIndices.map(vIdx => getVertexSemanticInfo(vIdx));
+            return { faceIdx, triad, centroid: f.centroid, normal: f.normal };
+        }
+
+        // =========================================================================
+        // 6. ЛОГИКА НАВИГАТОРА УПРАВЛЕНЧЕСКИХ РЕШЕНИЙ (ЛПР)
+        // =========================================================================
+        function getPeriodsDatabase() {
+            return state.customGraphPeriods || KING_WEN_36_PERIODS;
+        }
+
+        function getPeriodById(pId) {
+            const db = getPeriodsDatabase();
+            return db.find(p => p.id === pId) || db[0];
+        }
+
+        function getLprCurrentNode() {
+            return state.lprChain[state.lprChain.length - 1];
+        }
+
+        function getLprVisitedVertexSet() {
+            return new Set(state.lprChain.map(step => step.vIdx));
+        }
+
+        function getLprVisitedPeriodSet() {
+            return new Set(state.lprChain.map(step => step.periodId));
+        }
+
+        function advanceLprChain(nextVIdx, nextPeriodId, moveType) {
+            const visited = getLprVisitedVertexSet();
+            if (visited.has(nextVIdx)) return; // Правило невозврата Масленникова (с. 103)
+
+            state.lprChain.push({
+                vIdx: nextVIdx,
+                periodId: nextPeriodId,
+                moveType // 'edge' или 'sfiral_inversion'
+            });
+            state.activeDiagIdx = nextVIdx % 6;
+            rebuildActiveSfiralRoute();
+        }
+
+        function applyLprPreset(presetKey) {
+            state.lprPreset = presetKey;
+            document.querySelectorAll('[data-lpr-preset]').forEach(b => {
+                b.classList.toggle('active', b.dataset.lprPreset === presetKey);
+            });
+
+            if (presetKey === 'crisis') {
+                // 1. Выход из тупика: V2 Система -> [S-инверсия] -> V8 Образ -> V7 Явление (Факт) -> V10 Субъект -> V4 Автономия -> V1 Вещь
+                state.lprChain = [
+                    { vIdx: 1, periodId: 'P02', moveType: 'start' },
+                    { vIdx: 7, periodId: 'P18', moveType: 'sfiral_inversion' },
+                    { vIdx: 6, periodId: 'P13', moveType: 'edge' },
+                    { vIdx: 9, periodId: 'P24', moveType: 'edge' },
+                    { vIdx: 3, periodId: 'P07', moveType: 'sfiral_inversion' },
+                    { vIdx: 0, periodId: 'P01', moveType: 'edge' }
+                ];
+            } else if (presetKey === 'breakthrough') {
+                // 2. Рывок внедрения: V9 Идея -> V8 Образ -> V11 Проект -> V2 Система -> V1 Вещь
+                state.lprChain = [
+                    { vIdx: 8,  periodId: 'P20', moveType: 'start' },
+                    { vIdx: 7,  periodId: 'P18', moveType: 'edge' },
+                    { vIdx: 10, periodId: 'P28', moveType: 'edge' },
+                    { vIdx: 1,  periodId: 'P02', moveType: 'edge' },
+                    { vIdx: 0,  periodId: 'P01', moveType: 'edge' }
+                ];
+            } else if (presetKey === 'consolidation') {
+                // 3. Жёсткая сборка в узком коридоре: V5 Участник -> V11 Проект -> [S-инверсия] -> V12 Организация -> V6 Социум
+                state.lprChain = [
+                    { vIdx: 4,  periodId: 'P10', moveType: 'start' },
+                    { vIdx: 10, periodId: 'P28', moveType: 'sfiral_inversion' },
+                    { vIdx: 11, periodId: 'P32', moveType: 'edge' },
+                    { vIdx: 5,  periodId: 'P11', moveType: 'sfiral_inversion' }
+                ];
+            }
+            const last = getLprCurrentNode();
+            state.activeDiagIdx = last.vIdx % 6;
+            rebuildActiveSfiralRoute();
+        }
+
+        function rebuildLpr3DChainOverlay() {
+            while (lprChainGroup.children.length > 0) lprChainGroup.remove(lprChainGroup.children[0]);
+            if (state.viewTab !== 'navigator' || !icoData) return;
+
+            const visitedSet = getLprVisitedVertexSet();
+            const current = getLprCurrentNode();
+            const curVIdx = current.vIdx;
+            const antipodeVIdx = (curVIdx + 6) % 12;
+            const adjList = icoData.vertexAdjacency[curVIdx] || [];
+
+            // Отрисовка пройденной «путеводной нити» решений
+            for (let i = 1; i < state.lprChain.length; i++) {
+                const prevStep = state.lprChain[i - 1];
+                const currStep = state.lprChain[i];
+                const pA = icoData.ordered12Verts[prevStep.vIdx].clone();
+                const pB = icoData.ordered12Verts[currStep.vIdx].clone();
+
+                if (currStep.moveType === 'sfiral_inversion') {
+                    // S-инверсия через центр (0,0,0)
+                    const curve = new THREE.CatmullRomCurve3([
+                        pA,
+                        pA.clone().multiplyScalar(0.35).add(new THREE.Vector3(6, 4, -5)),
+                        new THREE.Vector3(0, 0, 0),
+                        pB.clone().multiplyScalar(0.35).add(new THREE.Vector3(-6, -4, 5)),
+                        pB
+                    ]);
+                    const geo = new THREE.TubeGeometry(curve, 48, 1.15, 10, false);
+                    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+                    lprChainGroup.add(new THREE.Mesh(geo, mat));
+                } else {
+                    // Эволюционный ход по ребру икосаэдра
+                    const curve = new THREE.LineCurve3(pA, pB);
+                    const geo = new THREE.TubeGeometry(curve, 12, 1.05, 10, false);
+                    const mat = new THREE.MeshBasicMaterial({ color: 0x00ffaa });
+                    lprChainGroup.add(new THREE.Mesh(geo, mat));
+                }
+            }
+
+            // Кольца-маркеры на вершинах: текущая, доступные ходы, S-антипод и заблокированные
+            icoData.ordered12Verts.forEach((vPos, idx) => {
+                const isCurrent = idx === curVIdx;
+                const isAntipode = idx === antipodeVIdx;
+                const isAdj = adjList.includes(idx);
+                const isLocked = visitedSet.has(idx) && !isCurrent;
+
+                if (isCurrent) {
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(6.5, 9.2, 32),
+                        new THREE.MeshBasicMaterial({ color: 0x00ffaa, side: THREE.DoubleSide })
+                    );
+                    ring.position.copy(vPos);
+                    ring.lookAt(camera.position);
+                    lprChainGroup.add(ring);
+                } else if (isAntipode && !isLocked) {
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(5.8, 8.2, 32),
+                        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+                    );
+                    ring.position.copy(vPos);
+                    ring.lookAt(camera.position);
+                    lprChainGroup.add(ring);
+                } else if (isAdj && !isLocked) {
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(4.8, 6.8, 24),
+                        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+                    );
+                    ring.position.copy(vPos);
+                    ring.lookAt(camera.position);
+                    lprChainGroup.add(ring);
+                }
+            });
+        }
+
+        function renderNavigatorPanelUI() {
+            if (!icoData) return;
+            const current = getLprCurrentNode();
+            const sem = getVertexSemanticInfo(current.vIdx);
+            const period = getPeriodById(current.periodId);
+            const visitedVerts = getLprVisitedVertexSet();
+            const visitedPeriods = getLprVisitedPeriodSet();
+
+            const inversionsCount = state.lprChain.filter(s => s.moveType === 'sfiral_inversion').length;
+            document.getElementById('lprStepCounter').textContent = `Шаг ${state.lprChain.length} / 12`;
+            document.getElementById('lprInversionCount').textContent = `S-инверсий: ${inversionsCount}`;
+
+            document.getElementById('lprCurrentVertexTitle').textContent =
+                `V${sem.vIdx + 1} «${sem.word}» [${sem.triadName} · ${sem.discipline}]`;
+
+            document.getElementById('lprPeriodBox').innerHTML = `
+                <div><strong style="color:#facc15;">Период ${period.id} (${period.label}):</strong> триграмма ${period.trigram} ${period.trigram_name}</div>
+                <div><strong style="color:#38bdf8;">Статус узла:</strong> ${period.inversion ? 'Точка осевой инверсии Вэнь-вана (1 из 12)' : 'Линейный период развёртки'} · Ветвей: ${period.dof}</div>
+            `;
+
+            document.getElementById('lprDirectiveBox').innerHTML = `
+                <strong>Регламент хода: ${sem.actType}</strong>
+                ${sem.directive}
+            `;
+
+            // Кнопка S-инверсии на антипод
+            const antiIdx = sem.antipodeIdx;
+            const antiSem = getVertexSemanticInfo(antiIdx);
+            const antiLocked = visitedVerts.has(antiIdx);
+            const antiPeriod = getPeriodById(antiSem.anchorPeriod);
+            const sfiralJumpEl = document.getElementById('lprSfiralJumpContainer');
+            sfiralJumpEl.innerHTML = '';
+
+            const jumpBtn = document.createElement('button');
+            jumpBtn.className = 'lpr-sfiral-btn' + (antiLocked ? ' locked-move' : '');
+            jumpBtn.style.width = '100%';
+            jumpBtn.disabled = antiLocked;
+            jumpBtn.innerHTML = `
+                <div style="display:flex; justify-content:space-between; font-weight:800; font-size:0.74rem;">
+                    <span>🔄 Сфиральный разворот (S-инверсия через центр)</span>
+                    <span>Д${sem.diagIdx + 1}</span>
+                </div>
+                <div style="font-size:0.7rem; margin-top:2px;">
+                    Перескок на антипод: <b>V${antiIdx + 1} «${antiSem.word}»</b> [${antiSem.triadName}] · ${antiPeriod.id} (${antiPeriod.trigram})
+                    ${antiLocked ? ' — <i>уже пройдено в цикле</i>' : ''}
+                </div>
+            `;
+            if (!antiLocked) {
+                jumpBtn.addEventListener('click', () => advanceLprChain(antiIdx, antiPeriod.id, 'sfiral_inversion'));
+            }
+            sfiralJumpEl.appendChild(jumpBtn);
+
+            // Список 5 смежных эволюционных ходов по рёбрам икосаэдра
+            const adjVerts = icoData.vertexAdjacency[current.vIdx] || [];
+            const availableBranches = period.branches || [];
+            document.getElementById('lprDofBadge').textContent = `Ветвей: ${period.dof} · Рёбер: 5`;
+
+            const edgesEl = document.getElementById('lprEdgesContainer');
+            edgesEl.innerHTML = '';
+
+            adjVerts.forEach((adjVIdx, idx) => {
+                const adjSem = getVertexSemanticInfo(adjVIdx);
+                const isLocked = visitedVerts.has(adjVIdx);
+                const branchPeriodId = availableBranches[idx % availableBranches.length] || adjSem.anchorPeriod;
+                const branchPeriod = getPeriodById(branchPeriodId);
+                const periodAlreadyUsed = visitedPeriods.has(branchPeriodId);
+
+                const btn = document.createElement('button');
+                btn.className = 'lpr-move-btn' + (isLocked ? ' locked-move' : '');
+                btn.disabled = isLocked;
+                btn.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-weight:800;">
+                        <span>${isLocked ? '🔒' : '➔'} V${adjVIdx + 1} «${adjSem.word}» <span style="color:#93c5fd; font-weight:600;">[${adjSem.triadName}]</span></span>
+                        <span class="rsc-badge" style="color:${isLocked ? '#94a3b8' : '#00ffaa'};">${branchPeriod.id} ${branchPeriod.trigram}</span>
+                    </div>
+                    <div style="font-size:0.68rem; color:#cbd5e1;">
+                        ${isLocked
+                            ? 'Исключено по правилу невозврата (узел уже пройден в текущем цикле)'
+                            : `${adjSem.actType}${periodAlreadyUsed ? ' · переход по резервному периоду' : ''}`}
+                    </div>
+                `;
+                if (!isLocked) {
+                    btn.addEventListener('click', () => advanceLprChain(adjVIdx, branchPeriod.id, 'edge'));
+                }
+                edgesEl.appendChild(btn);
+            });
+
+            // Цепочка пройденных шагов
+            const crumbsEl = document.getElementById('lprChainBreadcrumbs');
+            crumbsEl.innerHTML = '';
+            state.lprChain.forEach((step, idx) => {
+                if (idx > 0) {
+                    const arr = document.createElement('span');
+                    arr.className = 'chain-arrow';
+                    arr.textContent = step.moveType === 'sfiral_inversion' ? '⇄ [S]' : '→';
+                    crumbsEl.appendChild(arr);
+                }
+                const vInfo = getVertexSemanticInfo(step.vIdx);
+                const pill = document.createElement('span');
+                pill.className = 'chain-pill' + (step.moveType === 'sfiral_inversion' ? ' inversion-pill' : '');
+                pill.textContent = `${idx + 1}. ${vInfo.word} (${step.periodId})`;
+                crumbsEl.appendChild(pill);
+            });
+        }
+
+        function rebuildPoleTriangleCaps(topVIdx, botVIdx) {
+            while (poleCapsGroup.children.length > 0) poleCapsGroup.remove(poleCapsGroup.children[0]);
+            if (!icoFaceData.length) return;
+
+            const addCapForVertex = (targetVIdx, fillHex, edgeHex, fillOpacity) => {
+                const incidentFaces = icoFaceData.filter(f => f.vertIndices.includes(targetVIdx));
+                incidentFaces.forEach(f => {
+                    const triGeo = new THREE.BufferGeometry();
+                    const verts = new Float32Array([
+                        f.vA.x, f.vA.y, f.vA.z,
+                        f.vB.x, f.vB.y, f.vB.z,
+                        f.vC.x, f.vC.y, f.vC.z
+                    ]);
+                    triGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+                    triGeo.computeVertexNormals();
+
+                    const fillMesh = new THREE.Mesh(
+                        triGeo,
+                        new THREE.MeshBasicMaterial({
+                            color: fillHex,
+                            transparent: true,
+                            opacity: fillOpacity,
+                            side: THREE.DoubleSide,
+                            depthWrite: false
+                        })
+                    );
+                    poleCapsGroup.add(fillMesh);
+
+                    const edgeLoop = new THREE.LineLoop(
+                        triGeo,
+                        new THREE.LineBasicMaterial({ color: edgeHex, transparent: true, opacity: 0.92 })
+                    );
+                    poleCapsGroup.add(edgeLoop);
+                });
+            };
+
+            addCapForVertex(topVIdx, 0x3b82f6, 0x60a5fa, 0.24);
+            addCapForVertex(botVIdx, 0x94a3b8, 0xe2e8f0, 0.20);
+        }
+
+        function rebuildAll() {
+            while (icosaGroup.children.length > 0) icosaGroup.remove(icosaGroup.children[0]);
+            while (cornerSpheresGroup.children.length > 0) cornerSpheresGroup.remove(cornerSpheresGroup.children[0]);
+            while (symAxesGroup.children.length > 0) symAxesGroup.remove(symAxesGroup.children[0]);
+
+            icoData = buildBaseIcosahedron(state.icoScale);
+            const { rawIco, ordered12Verts } = icoData;
+
+            icoFaceData = [];
+            icoFaceMeshes = [];
+            allVertices3D = [];
+            vertexHitMeshes = [];
+            symLines = [];
+
+            const nonIndexed = rawIco.toNonIndexed();
+            const shellMesh = new THREE.Mesh(
+                nonIndexed,
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false })
+            );
+            icosaGroup.add(shellMesh);
+            icoFaceMeshes.push(shellMesh);
+
+            icosaGroup.add(new THREE.LineSegments(
+                new THREE.EdgesGeometry(rawIco),
+                new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.52 })
+            ));
+
+            for (let d = 0; d < 6; d++) {
+                const lineGeo = new THREE.BufferGeometry().setFromPoints([ordered12Verts[d], ordered12Verts[d + 6]]);
+                const lineMat = new THREE.LineDashedMaterial({
+                    color: 0x00ffaa,
+                    dashSize: 4.5,
+                    gapSize: 3.0,
+                    transparent: true,
+                    opacity: 0.72
+                });
+                const line = new THREE.Line(lineGeo, lineMat);
+                line.computeLineDistances();
+                symAxesGroup.add(line);
+                symLines.push(line);
+            }
+            symAxesGroup.visible = state.showSymAxes;
+
+            ordered12Verts.forEach((v, idx) => {
+                const isUpper = idx < 6;
+                const triPyramidGeo = new THREE.TetrahedronGeometry(3.8, 0);
+                const mesh = new THREE.Mesh(
+                    triPyramidGeo,
+                    new THREE.MeshBasicMaterial({ color: isUpper ? 0x38bdf8 : 0x94a3b8 })
+                );
+                mesh.position.copy(v);
+                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize());
+                mesh.add(new THREE.LineSegments(
+                    new THREE.EdgesGeometry(triPyramidGeo),
+                    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 })
+                ));
+                mesh.userData = { vertexIdx: idx };
+                cornerSpheresGroup.add(mesh);
+                vertexHitMeshes.push(mesh);
+                allVertices3D.push({ idx, pos: v.clone(), mesh });
+            });
+            cornerSpheresGroup.visible = state.showCornerSpheres;
+
+            const hiGeo = new THREE.BufferGeometry();
+            hiGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+            icoFaceHighlightMesh = new THREE.Mesh(
+                hiGeo,
+                new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
+            );
+            icoFaceHighlightMesh.visible = false;
+            icosaGroup.add(icoFaceHighlightMesh);
+
+            const findNearestVertexIdx = (pt) => {
+                let bestIdx = 0;
+                let minD = Infinity;
+                ordered12Verts.forEach((ov, oIdx) => {
+                    const dist = pt.distanceTo(ov);
+                    if (dist < minD) { minD = dist; bestIdx = oIdx; }
+                });
+                return bestIdx;
+            };
+
+            const posAttr = nonIndexed.attributes.position;
+            const triCount = Math.floor(posAttr.count / 3);
+            const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+            for (let i = 0; i < triCount; i++) {
+                vA.fromBufferAttribute(posAttr, i * 3);
+                vB.fromBufferAttribute(posAttr, i * 3 + 1);
+                vC.fromBufferAttribute(posAttr, i * 3 + 2);
+                const centroid = new THREE.Vector3().add(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+                const normal = centroid.clone().normalize();
+                const vertIndices = [findNearestVertexIdx(vA), findNearestVertexIdx(vB), findNearestVertexIdx(vC)];
+                icoFaceData.push({
+                    idx: i, vA: vA.clone(), vB: vB.clone(), vC: vC.clone(),
+                    centroid, normal, vertIndices
+                });
+            }
+
+            icoFaceData.sort((a, b) => b.centroid.y - a.centroid.y || Math.atan2(a.centroid.z, a.centroid.x) - Math.atan2(b.centroid.z, b.centroid.x));
+            icoFaceData.forEach((f, newIdx) => { f.idx = newIdx; });
+
+            rebuildActiveSfiralRoute();
+        }
+
+        function highlightTriangleFace(faceIdx) {
+            if (faceIdx === null || !icoFaceData[faceIdx] || !icoFaceHighlightMesh) {
+                if (icoFaceHighlightMesh) icoFaceHighlightMesh.visible = false;
+                return;
+            }
+            const f = icoFaceData[faceIdx];
+            const attr = icoFaceHighlightMesh.geometry.attributes.position;
+            attr.setXYZ(0, f.vA.x, f.vA.y, f.vA.z);
+            attr.setXYZ(1, f.vB.x, f.vB.y, f.vB.z);
+            attr.setXYZ(2, f.vC.x, f.vC.y, f.vC.z);
+            attr.needsUpdate = true;
+            icoFaceHighlightMesh.visible = true;
+        }
+
+        function updateRouteCursorVisual() {
+            if (!currentSfiralData || state.viewTab !== 'route') {
+                routeCursorGroup.visible = false;
+                return;
+            }
+            const s = state.routePhaseS;
+            const pos = currentSfiralData.evalAtS(s);
+            routeCursorGroup.position.copy(pos);
+            routeCursorGroup.visible = true;
+
+            const isRedZone = Math.abs(s) <= 0.2001;
+            const scaleText = isRedZone ? '0,5 · R₀ (S-перелом)' : '1,0 · R₀ (виток)';
+            const densityVal = isRedZone
+                ? (72 + 28 * (1 - Math.abs(s) / 0.2))
+                : (18 + 32 * (1 - (Math.abs(s) - 0.2) / 0.8));
+            const densityPct = Math.round(densityVal);
+
+            let zoneName = 'Чёрный виток';
+            if (isRedZone) {
+                zoneName = Math.abs(s) < 0.04 ? 'ТОЧКА ПЕРЕЛОМА (0,0,0)' : 'Красная S-петля';
+                routeCursorSphere.material.color.setHex(0xef4444);
+            } else if (s > 0.2) {
+                zoneName = 'Синий виток';
+                routeCursorSphere.material.color.setHex(0x38bdf8);
+            } else {
+                zoneName = 'Чёрный виток';
+                routeCursorSphere.material.color.setHex(0x94a3b8);
+            }
+
+            document.getElementById('routePhaseVal').textContent = `s = ${s >= 0 ? '+' : ''}${s.toFixed(2)} · ${zoneName}`;
+            document.getElementById('routeScaleVal').textContent = scaleText;
+            document.getElementById('routeDensityVal').textContent =
+                isRedZone ? `${densityPct}% (сжатие времени, 1,71×)` : `${densityPct}% (инерционный виток R₀)`;
+            document.getElementById('routeDensityBar').style.width = `${densityPct}%`;
+
+            let nearestIdx = 0;
+            let bestDiff = Infinity;
+            ROUTE_WAYPOINTS.forEach((wp, idx) => {
+                const diff = Math.abs(wp.s - s);
+                if (diff < bestDiff) { bestDiff = diff; nearestIdx = idx; }
+            });
+            document.querySelectorAll('.route-stage-card').forEach((card, idx) => {
+                card.classList.toggle('active-waypoint', idx === nearestIdx);
+            });
+        }
+
+        function rebuildActiveSfiralRoute() {
+            while (activeSfiralGroup.children.length > 0) activeSfiralGroup.remove(activeSfiralGroup.children[0]);
+            while (routeArrowsGroup.children.length > 0) routeArrowsGroup.remove(routeArrowsGroup.children[0]);
+            while (routeWaypointsGroup.children.length > 0) routeWaypointsGroup.remove(routeWaypointsGroup.children[0]);
+            while (scaleTicksGroup.children.length > 0) scaleTicksGroup.remove(scaleTicksGroup.children[0]);
+            while (nodes7Group.children.length > 0) nodes7Group.remove(nodes7Group.children[0]);
+            while (joinMarkersGroup.children.length > 0) joinMarkersGroup.remove(joinMarkersGroup.children[0]);
+
+            const d = state.activeDiagIdx;
+            const topPole = icoData.ordered12Verts[d];
+            const selectedFacet = RUBANOV_FACETS[state.activeAxisIdx];
+            const isRouteTab = state.viewTab === 'route';
+            const isNavTab = state.viewTab === 'navigator';
+            const visitedSet = getLprVisitedVertexSet();
+            const currentLpr = getLprCurrentNode();
+
+            rebuildPoleTriangleCaps(d, d + 6);
+
+            allVertices3D.forEach(vItem => {
+                const vSem = getVertexSemanticInfo(vItem.idx);
+                const isTop = vItem.idx === d;
+                const isBot = vItem.idx === d + 6;
+                const isCamTarget = state.cameraViewMode === 'vertex' && vItem.idx === state.cameraVertexIdx;
+                const isHovered = vItem.idx === state.hoveredVertexIdx;
+                const isInSelectedTriad = vSem.triadName === selectedFacet.facetName;
+                const isLprCur = isNavTab && vItem.idx === currentLpr.vIdx;
+                const isLprLocked = isNavTab && visitedSet.has(vItem.idx) && !isLprCur;
+
+                vItem.mesh.scale.setScalar(
+                    (isHovered || isCamTarget || isLprCur) ? 2.15 : (isTop ? 1.75 : (isBot ? 1.55 : (isInSelectedTriad ? 1.3 : 0.92)))
+                );
+                vItem.mesh.material.color.setHex(
+                    isLprLocked
+                        ? 0x475569
+                        : ((isHovered || isCamTarget || isLprCur)
+                            ? 0x00ffaa
+                            : (isTop ? 0x3b82f6 : (isBot ? 0x94a3b8 : (isInSelectedTriad ? 0xfacc15 : 0x38bdf8))))
+                );
+            });
+
+            symLines.forEach((line, idx) => {
+                line.material.color.setHex(idx === d ? 0x00ffaa : 0x475569);
+                line.material.opacity = idx === d ? 0.85 : 0.32;
+            });
+            symAxesGroup.visible = state.showSymAxes && !isRouteTab;
+
+            const sf = buildS1OnIcosaAxis(topPole, icoData.icoRadius);
+            currentSfiralData = sf;
+
+            currentJoinTargetsWorld = [
+                { pos: sf.s1JoinMinus.clone(), color: '#ef4444', hex: 0xef4444 },
+                { pos: sf.s1JoinPlus.clone(),  color: '#3b82f6', hex: 0x3b82f6 }
+            ];
+
+            if (!isRouteTab) {
+                currentJoinTargetsWorld.forEach(item => {
+                    const m = new THREE.Mesh(
+                        new THREE.SphereGeometry(2.3, 14, 14),
+                        new THREE.MeshBasicMaterial({ color: item.hex })
+                    );
+                    m.position.copy(item.pos);
+                    joinMarkersGroup.add(m);
+                });
+            }
+
+            sf.scaleTicks.forEach(tick => {
+                const isBoundary = Math.abs(Math.abs(tick.sVal) - 0.2) < 0.01;
+                const innerR = isBoundary ? 2.8 : (tick.isHalfScaleLoop ? 1.6 : 2.0);
+                const outerR = isBoundary ? 4.2 : (tick.isHalfScaleLoop ? 2.4 : 2.9);
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(innerR, outerR, 24),
+                    new THREE.MeshBasicMaterial({
+                        color: isBoundary ? 0xfacc15 : (tick.isHalfScaleLoop ? 0xf87171 : 0x38bdf8),
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: isBoundary ? 0.98 : 0.62
+                    })
+                );
+                ring.position.copy(tick.pos);
+                ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tick.tangent);
+                scaleTicksGroup.add(ring);
+            });
+            scaleTicksGroup.visible = state.showScaleTicks && !isRouteTab && !isNavTab;
+
+            sf.nodes7Pts.forEach((pt, nIdx) => {
+                const isCenter = nIdx === 3;
+                const isPole = nIdx === 0 || nIdx === 6;
+                const nodeMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(isCenter ? 2.8 : (isPole ? 3.2 : 2.2), 16, 16),
+                    new THREE.MeshBasicMaterial({ color: isCenter ? 0xfacc15 : (isPole ? 0x00ffaa : 0x34d399) })
+                );
+                nodeMesh.position.copy(pt);
+                nodes7Group.add(nodeMesh);
+            });
+            nodes7Group.visible = state.show7Nodes && !isRouteTab && !isNavTab;
+
+            const fStage = state.focusedStage;
+            const isBlackFocus = fStage === 'black';
+            const isRedFocus = fStage === 'red';
+            const isBlueFocus = fStage === 'blue';
+
+            const baseOpacity = isNavTab ? 0.55 : 0.98;
+            const opBlack = fStage ? (isBlackFocus ? 1.0 : 0.14) : baseOpacity;
+            const opRed   = fStage ? (isRedFocus   ? 1.0 : 0.14) : (isNavTab ? 0.85 : 1.0);
+            const opBlue  = fStage ? (isBlueFocus  ? 1.0 : 0.14) : baseOpacity;
+
+            const rBlack = state.tubeRadius * (isBlackFocus ? 1.75 : 1.32);
+            const rRed   = state.tubeRadius * (isRedFocus   ? 1.85 : 1.42);
+            const rBlue  = state.tubeRadius * (isBlueFocus  ? 1.75 : 1.32);
+
+            const useStageColors = isRouteTab || isNavTab || state.showRouteOverlay || fStage !== null;
+
+            if (useStageColors) {
+                const tBlack = createStyledTube(sf.blackPts, 0x090d16, rBlack, opBlack, 0xf8fafc);
+                const tRed1  = createStyledTube(sf.redS1Pts, 0xef4444, rRed,   opRed,   0xfef08a);
+                const tRed2  = createStyledTube(sf.redS2Pts, 0xdc2626, rRed,   opRed,   0xfef08a);
+                const tBlue  = createStyledTube(sf.bluePts,  0x2563eb, rBlue,  opBlue,  0x93c5fd);
+                activeSfiralGroup.add(tBlack.group, tRed1.group, tRed2.group, tBlue.group);
+
+                if (!fStage || isBlackFocus) addDirectionArrows(tBlack.curve, 4, 0x0f172a, 0xf8fafc, 1.15);
+                if (!fStage || isRedFocus) {
+                    addDirectionArrows(tRed1.curve, 2, 0xef4444, 0xffffff, 1.2);
+                    addDirectionArrows(tRed2.curve, 2, 0xfacc15, 0xef4444, 1.2);
+                }
+                if (!fStage || isBlueFocus) addDirectionArrows(tBlue.curve, 4, 0x3b82f6, 0xffffff, 1.15);
+            } else {
+                const t1 = createStyledTube(sf.blackPts, 0x38bdf8, rBlack, opBlack, 0x93c5fd);
+                const t2 = createStyledTube(sf.redS1Pts, 0xef4444, rRed,   opRed,   0xfca5a5);
+                const t3 = createStyledTube(sf.redS2Pts, 0xef4444, rRed,   opRed,   0xfca5a5);
+                const t4 = createStyledTube(sf.bluePts,  0x38bdf8, rBlue,  opBlue,  0x93c5fd);
+                activeSfiralGroup.add(t1.group, t2.group, t3.group, t4.group);
+                addDirectionArrows(t1.curve, 3, 0x38bdf8, 0xffffff, 1.1);
+                addDirectionArrows(t4.curve, 3, 0x38bdf8, 0xffffff, 1.1);
+            }
+
+            if (isRouteTab) {
+                sf.waypointPositions.forEach(wp => {
+                    const hexCol = parseInt(wp.colorHex.replace('#', ''), 16);
+                    const sphere = new THREE.Mesh(
+                        new THREE.SphereGeometry(wp.step === 5 ? 3.8 : 2.9, 18, 18),
+                        new THREE.MeshBasicMaterial({ color: hexCol })
+                    );
+                    sphere.position.copy(wp.pos);
+                    routeWaypointsGroup.add(sphere);
+
+                    const halo = new THREE.Mesh(
+                        new THREE.RingGeometry(3.6, 4.9, 24),
+                        new THREE.MeshBasicMaterial({ color: hexCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+                    );
+                    halo.position.copy(wp.pos);
+                    halo.lookAt(camera.position);
+                    routeWaypointsGroup.add(halo);
+                });
+            }
+
+            rebuildLpr3DChainOverlay();
+            highlightTriangleFace(state.selectedFaceIdx);
+            updateRouteCursorVisual();
+            renderNavigatorPanelUI();
+            updateSemanticUI();
+            rebuildCalloutCards();
+        }
+
+        // =========================================================================
+        // 7. ПЕРЕКЛЮЧАТЕЛЬ 32 РАКУРСОВ: 12 ВЕРШИН (C₅) И 20 ГРАНЕЙ (C₃)
+        // =========================================================================
+        function alignCameraToDirection(dirNormal) {
+            if (!icoData) return;
+            const isMobile = window.innerWidth <= 860;
+            const dist = Math.max(camera.position.distanceTo(controls.target), isMobile ? 350 : 285);
+            const n = dirNormal.clone().normalize();
+            cameraAnimGoalTarget = new THREE.Vector3(0, 0, 0);
+            cameraAnimGoalPos = n.clone().multiplyScalar(dist);
+
+            if (Math.abs(n.y) > 0.98) {
+                cameraAnimGoalUp = new THREE.Vector3(0, 0, n.y > 0 ? -1 : 1);
+            } else {
+                cameraAnimGoalUp = new THREE.Vector3(0, 1, 0);
+            }
+        }
+
+        function setCameraViewMode(mode, idx = null) {
+            if (!icoData) return;
+            state.autoRotate = false;
+            controls.autoRotate = false;
+            document.getElementById('btnAutoRotate').classList.remove('active');
+
+            state.cameraViewMode = mode;
+
+            if (mode === 'vertex') {
+                if (idx !== null) state.cameraVertexIdx = ((idx % 12) + 12) % 12;
+                state.selectedFaceIdx = null;
+                highlightTriangleFace(null);
+                const vPos = icoData.ordered12Verts[state.cameraVertexIdx];
+                alignCameraToDirection(vPos);
+            } else if (mode === 'face') {
+                if (idx !== null) state.cameraFaceIdx = ((idx % 20) + 20) % 20;
+                state.selectedFaceIdx = state.cameraFaceIdx;
+                highlightTriangleFace(state.cameraFaceIdx);
+                const f = icoFaceData[state.cameraFaceIdx];
+                if (f) alignCameraToDirection(f.normal);
+            } else {
+                state.selectedFaceIdx = null;
+                highlightTriangleFace(null);
+            }
+
+            rebuildActiveSfiralRoute();
+        }
+
+        function stepCameraView(delta) {
+            if (state.cameraViewMode === 'face') {
+                setCameraViewMode('face', state.cameraFaceIdx + delta);
+            } else if (state.cameraViewMode === 'vertex') {
+                setCameraViewMode('vertex', state.cameraVertexIdx + delta);
+            } else {
+                setCameraViewMode('vertex', 0);
+            }
+        }
+
+        document.getElementById('btnViewFree').addEventListener('click', () => setCameraViewMode('free'));
+        document.getElementById('btnViewVertex').addEventListener('click', () => setCameraViewMode('vertex', state.cameraVertexIdx));
+        document.getElementById('btnViewFace').addEventListener('click', () => setCameraViewMode('face', state.cameraFaceIdx));
+        document.getElementById('btnStepPrev').addEventListener('click', () => stepCameraView(-1));
+        document.getElementById('btnStepNext').addEventListener('click', () => stepCameraView(1));
+
+        function renderRouteWaypointsList() {
+            const listEl = document.getElementById('routeWaypointsList');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            ROUTE_WAYPOINTS.forEach((wp) => {
+                const card = document.createElement('div');
+                card.className = 'route-stage-card';
+                card.style.borderLeftColor = wp.borderHex;
+                card.innerHTML = `
+                    <div class="rsc-head">
+                        <span style="color:${wp.colorHex};">${wp.title}</span>
+                        <span class="rsc-badge" style="color:${wp.colorHex};">${wp.stageTag}</span>
+                    </div>
+                    <div class="rsc-body">${wp.desc}</div>
+                `;
+                card.addEventListener('click', () => {
+                    state.routePlaying = false;
+                    document.getElementById('btnRoutePlay').textContent = '▶ Пуск по маршруту';
+                    state.routePhaseS = wp.s;
+                    document.getElementById('rngRoutePhase').value = wp.s;
+                    updateRouteCursorVisual();
+                });
+                listEl.appendChild(card);
+            });
+        }
+
+        function renderOrnamentTable() {
+            const tableEl = document.getElementById('ornamentTable');
+            if (!tableEl) return;
+            tableEl.innerHTML = '';
+            for (let d = 0; d < 6; d++) {
+                const sem = getVertexSemanticInfo(d);
+                const row = document.createElement('div');
+                row.className = 'orn-row' + (d === state.activeDiagIdx ? ' active-pair' : '');
+                row.innerHTML = `
+                    <span><b style="color:#cbd5e1;">${sem.antiWord}</b> <span style="color:#64748b; font-size:0.64rem;">(${sem.antiTriadName})</span> ↔ <b style="color:#60a5fa;">${sem.word}</b> <span style="color:#64748b; font-size:0.64rem;">(${sem.triadName})</span></span>
+                    <span style="color:#00ffaa; font-weight:700;">Д${d + 1}</span>
+                `;
+                row.addEventListener('click', () => {
+                    state.selectedFaceIdx = null;
+                    state.activeDiagIdx = d;
+                    rebuildActiveSfiralRoute();
+                });
+                tableEl.appendChild(row);
+            }
+        }
+
+        function updateSemanticUI() {
+            const d = state.activeDiagIdx;
+            const sem = getVertexSemanticInfo(d);
+            const facet = RUBANOV_FACETS[state.activeAxisIdx];
+            const isRoute = state.viewTab === 'route';
+            const isNav = state.viewTab === 'navigator';
+
+            document.getElementById('tab3DModel').classList.toggle('active-3d', !isRoute && !isNav);
+            document.getElementById('tabRouteMap').classList.toggle('active-route', isRoute);
+            document.getElementById('tabLprNav').classList.toggle('active-nav', isNav);
+
+            document.getElementById('btnViewFree').classList.toggle('active', state.cameraViewMode === 'free');
+            document.getElementById('btnViewVertex').classList.toggle('active', state.cameraViewMode === 'vertex');
+            document.getElementById('btnViewFace').classList.toggle('active', state.cameraViewMode === 'face');
+
+            const statusPill = document.getElementById('cameraViewStatus');
+            const projClassEl = document.getElementById('projClassReadout');
+
+            if (isNav) {
+                const curLpr = getLprCurrentNode();
+                const curSem = getVertexSemanticInfo(curLpr.vIdx);
+                const curPer = getPeriodById(curLpr.periodId);
+                statusPill.textContent = `НАВИГАТОР ЛПР · Узел V${curSem.vIdx + 1} «${curSem.word}» · Период ${curPer.id} (${curPer.trigram} ${curPer.trigram_name})`;
+            } else if (isRoute) {
+                statusPill.textContent = `ФАЗОВЫЙ МАРШРУТ · Чёрн. (СВО → 2026 → Тупик) → Красн. (S-перелом 0,5·R₀) → Син. (Царство Правды)`;
+            } else if (state.cameraViewMode === 'vertex' && icoData) {
+                const vSem = getVertexSemanticInfo(state.cameraVertexIdx);
+                const vPos = icoData.ordered12Verts[state.cameraVertexIdx];
+                const pClass = classifyProjectionPattern(vPos, true);
+                statusPill.textContent = `V${vSem.vIdx + 1}/12 «${vSem.word}» [${vSem.triadName}] · ${pClass.className} (${pClass.angleText})`;
+                projClassEl.innerHTML = `<strong style="color:#00ffaa;">${pClass.className} (${pClass.group}, угол ${pClass.angleText}):</strong> ${pClass.patternDesc}`;
+            } else if (state.cameraViewMode === 'face' && icoFaceData[state.cameraFaceIdx]) {
+                const fInfo = getFaceTriadInfo(state.cameraFaceIdx);
+                const pClass = classifyProjectionPattern(fInfo.normal, false);
+                const triadWords = fInfo.triad.map(t => t.word).join(' · ');
+                statusPill.textContent = `F${fInfo.faceIdx + 1}/20 (${triadWords}) · ${pClass.className} (${pClass.angleText})`;
+                projClassEl.innerHTML = `<strong style="color:#00ffaa;">${pClass.className} (${pClass.group}, угол ${pClass.angleText}):</strong> ${pClass.patternDesc}`;
+            } else {
+                statusPill.textContent = `Сфираль S₁ · Полярные шапки P₋ V${d + 7} (5Δ) ↔ P₊ V${d + 1} (5Δ) · 32 ракурса томографии`;
+                projClassEl.innerHTML = `<strong style="color:#00ffaa;">Базис томографии I_h (32 ракурса):</strong> выберите «Вершины (12)» или «Грани (20)» внизу либо кликните по узлу икосаэдра.`;
+            }
+
+            document.getElementById('centerInvariantBanner').textContent =
+                `Триада ${facet.id} «${facet.facetName}» (${facet.discipline}): ${facet.triad.join(' — ')} · Полюс: ${facet.poleName}`;
+
+            document.getElementById('diagBadge').textContent = `Д${d + 1} (V${d + 7} ↔ V${d + 1})`;
+
+            if (state.selectedFaceIdx !== null && icoFaceData[state.selectedFaceIdx]) {
+                const fInfo = getFaceTriadInfo(state.selectedFaceIdx);
+                const triadStr = fInfo.triad.map(t => `V${t.vIdx + 1} «${t.word}» [${t.triadName}]`).join(' · ');
+                document.getElementById('selectedFaceBadge').textContent = `ГРАНЬ F${fInfo.faceIdx + 1}/20`;
+                document.getElementById('panelDiagTitle').textContent = `Грань #${fInfo.faceIdx + 1} (Триадный фильтр C₃)`;
+                document.getElementById('antipodeReadout').innerHTML = `
+                    <div><strong style="color:#00ffaa;">Триада вершин грани:</strong> ${triadStr}</div>
+                    <div><strong style="color:#facc15;">Центр (0,0,0):</strong> Точка S-инверсии хиральности (s = 0)</div>
+                `;
+            } else if (state.cameraViewMode === 'vertex') {
+                const vSem = getVertexSemanticInfo(state.cameraVertexIdx);
+                document.getElementById('selectedFaceBadge').textContent = `ВЕРШИНА V${vSem.vIdx + 1}/12`;
+                document.getElementById('panelDiagTitle').textContent = `Ракурс V${vSem.vIdx + 1}: «${vSem.word}» [${vSem.triadName}]`;
+                document.getElementById('antipodeReadout').innerHTML = `
+                    <div><strong style="color:#00ffaa;">Ядерная вершина V${vSem.vIdx + 1}:</strong> ${vSem.word} (${vSem.discipline}, шапка 5Δ)</div>
+                    <div><strong style="color:#facc15;">Центр (0,0,0):</strong> S-петля масштаба 0,5·R₀</div>
+                    <div><strong style="color:#94a3b8;">Антипод V${vSem.antipodeIdx + 1}:</strong> ${vSem.antiWord} [${vSem.antiTriadName}]</div>
+                `;
+            } else {
+                document.getElementById('selectedFaceBadge').textContent = `V${d + 7} ↔ V${d + 1}`;
+                document.getElementById('panelDiagTitle').textContent = `Д${d + 1}: «${sem.antiWord}» ↔ «${sem.word}»`;
+                document.getElementById('antipodeReadout').innerHTML = `
+                    <div><strong style="color:#94a3b8;">Полюс P₋ (V${d + 7}, s = −1 · 5Δ):</strong> ${sem.antiWord} [${sem.antiTriadName}]</div>
+                    <div><strong style="color:#facc15;">Центр (0,0,0) (s = 0):</strong> S-инверсия хиральности (k_z = 7/9)</div>
+                    <div><strong style="color:#60a5fa;">Полюс P₊ (V${d + 1}, s = +1 · 5Δ):</strong> ${sem.word} [${sem.triadName}]</div>
+                `;
+            }
+            document.getElementById('panelNodeDesc').innerHTML = `<span style="color:#93c5fd;">${sem.beamName}</span><br>${sem.layer}`;
+
+            if (isNav) {
+                const chainText = state.lprChain.map(s => getVertexSemanticInfo(s.vIdx).word).join(' → ');
+                document.getElementById('semanticReadout').textContent = `ЦЕПОЧКА ЛПР: ${chainText}`;
+            } else if (isRoute) {
+                document.getElementById('semanticReadout').textContent =
+                    `МАРШРУТ ПЕРЕЛОМА · Чёрн. (СВО → 2026 → Тупик) → Красн. (S-перелом 0,5·R₀) → Син. (Царство Правды)`;
+            } else {
+                document.getElementById('semanticReadout').textContent =
+                    `Д${d + 1} · ${sem.antiWord} (P₋) ↔ [S-инверсия 0,5·R₀] ↔ ${sem.word} (P₊)`;
+            }
+
+            document.querySelectorAll('[data-diag]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.diag, 10) === d));
+            document.querySelectorAll('.cal-tab[data-focus]').forEach(tab => {
+                tab.classList.toggle('focused-stage', tab.dataset.focus === state.focusedStage);
+            });
+
+            renderOrnamentTable();
+            syncLayoutBounds();
+        }
+
+        // =========================================================================
+        // 8. ВЫНОСКИ С УМНЫМ РАЗВЕДЕНИЕМ ПО УГЛАМ
+        // =========================================================================
+        const labelsLayer = document.getElementById('labelsLayer');
+        const leaderLinesSvg = document.getElementById('leaderLinesSvg');
+        const hoverTooltip = document.getElementById('hoverTooltip');
+        let cardTop = null, cardBot = null, cardCenter = null, cardJoin = null;
+        let lineTop = null, lineBot = null, lineCenter = null;
+        let joinLines = [];
+        let routePinCards = [];
+        let routePinLines = [];
+
+        function rebuildCalloutCards() {
+            labelsLayer.innerHTML = '';
+            leaderLinesSvg.innerHTML = '';
+            joinLines = [];
+            routePinCards = [];
+            routePinLines = [];
+
+            const sem = getVertexSemanticInfo(state.activeDiagIdx);
+            const facet = RUBANOV_FACETS[state.activeAxisIdx];
+            const isRoute = state.viewTab === 'route';
+            const isNav = state.viewTab === 'navigator';
+
+            const makeLine = (stroke) => {
+                const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                l.setAttribute('stroke', stroke);
+                l.setAttribute('stroke-width', '1.5');
+                l.setAttribute('stroke-dasharray', '4 3');
+                leaderLinesSvg.appendChild(l);
+                return l;
+            };
+
+            if (isNav && icoData) {
+                state.lprChain.forEach((step, idx) => {
+                    const vSem = getVertexSemanticInfo(step.vIdx);
+                    const per = getPeriodById(step.periodId);
+                    const isInv = step.moveType === 'sfiral_inversion';
+                    const isLast = idx === state.lprChain.length - 1;
+                    const borderColor = isLast ? '#00ffaa' : (isInv ? '#facc15' : '#38bdf8');
+                    const card = document.createElement('div');
+                    card.className = 'callout-card route-pin-card';
+                    card.style.borderColor = borderColor;
+                    card.style.borderLeftColor = borderColor;
+                    card.innerHTML = `
+                        <strong style="color:${borderColor};"><i class="lbl-dot" style="background:${borderColor};"></i>${idx + 1}. ${vSem.word} [${vSem.triadName}]</strong>
+                        <span class="sub">${per.id} (${per.trigram}) · ${isInv ? 'S-инверсия через центр' : vSem.actType}</span>
+                    `;
+                    labelsLayer.appendChild(card);
+
+                    const line = makeLine(borderColor);
+                    routePinCards.push({
+                        wp: { pos: icoData.ordered12Verts[step.vIdx].clone(), side: idx % 2 === 0 ? 'left' : 'right' },
+                        cardEl: card,
+                        lineEl: line
+                    });
+                    routePinLines.push(line);
+                });
+                return;
+            }
+
+            if (isRoute && currentSfiralData) {
+                currentSfiralData.waypointPositions.forEach((wp) => {
+                    const card = document.createElement('div');
+                    card.className = 'callout-card route-pin-card';
+                    card.style.borderColor = wp.borderHex;
+                    card.style.borderLeftColor = wp.colorHex;
+                    card.innerHTML = `<strong style="color:${wp.colorHex}"><i class="lbl-dot" style="background:${wp.colorHex};"></i>${wp.shortPin}</strong><span class="sub">${wp.subPin}</span>`;
+                    labelsLayer.appendChild(card);
+
+                    const line = makeLine(wp.colorHex);
+                    routePinCards.push({ wp, cardEl: card, lineEl: line });
+                    routePinLines.push(line);
+                });
+                return;
+            }
+
+            cardTop = document.createElement('div');
+            cardTop.className = 'callout-card';
+            cardTop.style.borderColor = '#3b82f6';
+            cardTop.innerHTML = `<strong style="color:#60a5fa"><i class="lbl-dot" style="background:#3b82f6;"></i>${sem.word} (${sem.triadName})</strong><span class="sub">Полюс P₊ (s = +1) · V${sem.vIdx + 1} (шапка 5Δ, C₅)</span>`;
+            labelsLayer.appendChild(cardTop);
+
+            cardCenter = document.createElement('div');
+            cardCenter.className = 'callout-card truth-card';
+            cardCenter.innerHTML = `<strong style="color:#facc15"><i class="lbl-dot" style="background:#facc15;"></i>Центр: S-инверсия (0,0,0)</strong><span class="sub">Триада «${facet.facetName}» · Полюс: ${facet.poleName}</span>`;
+            labelsLayer.appendChild(cardCenter);
+
+            cardJoin = document.createElement('div');
+            cardJoin.className = 'callout-card';
+            cardJoin.style.borderColor = '#ef4444';
+            cardJoin.innerHTML = `<strong style="color:#f87171"><i class="lbl-dot" style="background:#ef4444;"></i>Границы масштаба s = ±0,2</strong><span class="sub">Переход виток R₀ ↔ S-петля 0,5·R₀ (u = 0,8)</span>`;
+            labelsLayer.appendChild(cardJoin);
+
+            cardBot = document.createElement('div');
+            cardBot.className = 'callout-card';
+            cardBot.style.borderColor = '#94a3b8';
+            cardBot.innerHTML = `<strong style="color:#cbd5e1"><i class="lbl-dot" style="background:#0f172a; border:1px solid #cbd5e1;"></i>${sem.antiWord} (${sem.antiTriadName})</strong><span class="sub">Полюс P₋ (s = −1) · V${sem.antipodeIdx + 1} (шапка 5Δ, C₅)</span>`;
+            labelsLayer.appendChild(cardBot);
+
+            lineTop = makeLine('#3b82f6');
+            lineCenter = makeLine('#facc15');
+            lineBot = makeLine('#94a3b8');
+
+            currentJoinTargetsWorld.forEach(t => {
+                joinLines.push(makeLine(t.color));
+            });
+        }
+
+        function projectAt(worldPos, halfW, halfH) {
+            const v = worldPos.clone().project(camera);
+            if (v.z > 1) return null;
+            return { x: v.x * halfW + halfW, y: -v.y * halfH + halfH };
+        }
+
+        function getModelScreenBounds(halfW, halfH) {
+            const r = icoData ? icoData.icoRadius : 100;
+            const corners = [
+                new THREE.Vector3(-r, -r, -r), new THREE.Vector3( r, -r, -r),
+                new THREE.Vector3(-r,  r, -r), new THREE.Vector3( r,  r, -r),
+                new THREE.Vector3(-r, -r,  r), new THREE.Vector3( r, -r,  r),
+                new THREE.Vector3(-r,  r,  r), new THREE.Vector3( r,  r,  r)
+            ];
+            let minX = halfW - 110;
+            let maxX = halfW + 110;
+            for (const c of corners) {
+                const p = projectAt(c, halfW, halfH);
+                if (p) {
+                    if (p.x < minX) minX = p.x;
+                    if (p.x > maxX) maxX = p.x;
+                }
+            }
+            const isMobile = window.innerWidth <= 860;
+            const leftOpen = !isMobile && (
+                !document.getElementById('leftPanel').classList.contains('collapsed') ||
+                !document.getElementById('routePanel').classList.contains('collapsed') ||
+                !document.getElementById('navigatorPanel').classList.contains('collapsed')
+            );
+            const rightOpen = !isMobile && !document.getElementById('rightPanel').classList.contains('collapsed');
+            const leftLimit = leftOpen ? 438 : 10;
+            const rightLimit = rightOpen ? window.innerWidth - 438 : window.innerWidth - 10;
+            return { minX, maxX, leftLimit, rightLimit, isMobile };
+        }
+
+        function resolveSideStack(items, minY, maxY) {
+            if (!items.length) return;
+            items.sort((a, b) => a.desiredY - b.desiredY);
+            const gap = 5;
+            let cursorY = minY;
+            for (const it of items) {
+                const h = it.cardEl.offsetHeight || 38;
+                it.finalY = Math.max(cursorY, it.desiredY);
+                cursorY = it.finalY + h + gap;
+            }
+            const last = items[items.length - 1];
+            const lastH = last.cardEl.offsetHeight || 38;
+            if (last.finalY + lastH > maxY) {
+                let backY = maxY;
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const h = items[i].cardEl.offsetHeight || 38;
+                    items[i].finalY = Math.max(minY, Math.min(items[i].finalY, backY - h));
+                    backY = items[i].finalY - gap;
+                }
+            }
+        }
+
+        function updateProjectedLabels() {
+            if (!state.showLabels || !icoData) {
+                labelsLayer.style.display = 'none';
+                leaderLinesSvg.style.display = 'none';
+                return;
+            }
+            labelsLayer.style.display = 'block';
+            leaderLinesSvg.style.display = 'block';
+
+            const halfW = window.innerWidth / 2;
+            const halfH = window.innerHeight / 2;
+            const bounds = getModelScreenBounds(halfW, halfH);
+            const minY = layoutSafeTop + 4;
+            const maxY = window.innerHeight - layoutSafeBottom - 4;
+
+            if ((state.viewTab === 'route' || state.viewTab === 'navigator') && routePinCards.length > 0) {
+                const leftPins = [];
+                const rightPins = [];
+
+                routePinCards.forEach((item, idx) => {
+                    const pt = projectAt(item.wp.pos, halfW, halfH);
+                    item.pt = pt;
+                    item.desiredY = pt ? pt.y - 16 : minY + idx * 42;
+                    if (bounds.isMobile) {
+                        if (idx < Math.ceil(routePinCards.length / 2)) leftPins.push(item);
+                        else rightPins.push(item);
+                    } else {
+                        if (item.wp.side === 'left') leftPins.push(item);
+                        else rightPins.push(item);
+                    }
+                });
+
+                resolveSideStack(leftPins, minY, maxY);
+                resolveSideStack(rightPins, minY, maxY);
+
+                leftPins.forEach(it => {
+                    const w = it.cardEl.offsetWidth || (bounds.isMobile ? 166 : 248);
+                    const h = it.cardEl.offsetHeight || 36;
+                    const cardLeft = bounds.isMobile
+                        ? 8
+                        : Math.max(bounds.leftLimit, Math.min(bounds.minX - 16 - w, bounds.minX - w - 8));
+                    const anchorX = cardLeft + w;
+                    const anchorY = it.finalY + h * 0.5;
+                    it.cardEl.style.opacity = '0.97';
+                    it.cardEl.style.left = `${Math.round(cardLeft)}px`;
+                    it.cardEl.style.top = `${Math.round(it.finalY)}px`;
+                    if (it.pt && it.lineEl) {
+                        it.lineEl.style.display = 'block';
+                        it.lineEl.setAttribute('x1', it.pt.x.toFixed(1));
+                        it.lineEl.setAttribute('y1', it.pt.y.toFixed(1));
+                        it.lineEl.setAttribute('x2', anchorX.toFixed(1));
+                        it.lineEl.setAttribute('y2', anchorY.toFixed(1));
+                    } else if (it.lineEl) {
+                        it.lineEl.style.display = 'none';
+                    }
+                });
+
+                rightPins.forEach(it => {
+                    const w = it.cardEl.offsetWidth || (bounds.isMobile ? 166 : 248);
+                    const h = it.cardEl.offsetHeight || 36;
+                    const cardLeft = bounds.isMobile
+                        ? (window.innerWidth - w - 8)
+                        : Math.min(bounds.rightLimit - w, Math.max(bounds.maxX + 16, bounds.maxX + 8));
+                    const anchorX = cardLeft;
+                    const anchorY = it.finalY + h * 0.5;
+                    it.cardEl.style.opacity = '0.97';
+                    it.cardEl.style.left = `${Math.round(cardLeft)}px`;
+                    it.cardEl.style.top = `${Math.round(it.finalY)}px`;
+                    if (it.pt && it.lineEl) {
+                        it.lineEl.style.display = 'block';
+                        it.lineEl.setAttribute('x1', it.pt.x.toFixed(1));
+                        it.lineEl.setAttribute('y1', it.pt.y.toFixed(1));
+                        it.lineEl.setAttribute('x2', anchorX.toFixed(1));
+                        it.lineEl.setAttribute('y2', anchorY.toFixed(1));
+                    } else if (it.lineEl) {
+                        it.lineEl.style.display = 'none';
+                    }
+                });
+                return;
+            }
+
+            const d = state.activeDiagIdx;
+            const topItem = allVertices3D[d];
+            const botItem = allVertices3D[d + 6];
+
+            const pTop = projectAt(topItem.pos, halfW, halfH);
+            const pBot = projectAt(botItem.pos, halfW, halfH);
+            const pCenter = projectAt(new THREE.Vector3(0, 0, 0), halfW, halfH);
+
+            if (bounds.isMobile) {
+                const leftStack = [
+                    { cardEl: cardTop, desiredY: minY },
+                    { cardEl: cardCenter, desiredY: minY + 46 }
+                ];
+                resolveSideStack(leftStack, minY, maxY);
+
+                const rightStack = [
+                    { cardEl: cardJoin, desiredY: maxY - 94 },
+                    { cardEl: cardBot, desiredY: maxY - 46 }
+                ];
+                resolveSideStack(rightStack, minY, maxY);
+
+                const applyMobileCard = (item, side, pt, lineEl) => {
+                    const w = item.cardEl.offsetWidth || 166;
+                    const h = item.cardEl.offsetHeight || 38;
+                    const left = side === 'left' ? 8 : (window.innerWidth - w - 8);
+                    const anchorX = side === 'left' ? (left + w) : left;
+                    const anchorY = item.finalY + h * 0.5;
+                    item.cardEl.style.opacity = '0.95';
+                    item.cardEl.style.left = `${Math.round(left)}px`;
+                    item.cardEl.style.top = `${Math.round(item.finalY)}px`;
+                    if (lineEl) {
+                        if (!pt) { lineEl.style.display = 'none'; return; }
+                        lineEl.style.display = 'block';
+                        lineEl.setAttribute('x1', pt.x.toFixed(1));
+                        lineEl.setAttribute('y1', pt.y.toFixed(1));
+                        lineEl.setAttribute('x2', anchorX.toFixed(1));
+                        lineEl.setAttribute('y2', anchorY.toFixed(1));
+                    }
+                    return { anchorX, anchorY };
+                };
+
+                applyMobileCard(leftStack[0], 'left', pTop, lineTop);
+                applyMobileCard(leftStack[1], 'left', pCenter, lineCenter);
+                const joinAnchor = applyMobileCard(rightStack[0], 'right', null, null);
+                applyMobileCard(rightStack[1], 'right', pBot, lineBot);
+
+                currentJoinTargetsWorld.forEach((target, idx) => {
+                    const l = joinLines[idx];
+                    if (!l) return;
+                    const pt = projectAt(target.pos, halfW, halfH);
+                    if (!pt) { l.style.display = 'none'; return; }
+                    l.style.display = 'block';
+                    l.setAttribute('x1', pt.x.toFixed(1));
+                    l.setAttribute('y1', pt.y.toFixed(1));
+                    l.setAttribute('x2', joinAnchor.anchorX.toFixed(1));
+                    l.setAttribute('y2', joinAnchor.anchorY.toFixed(1));
+                });
+            } else {
+                const leftStack = [
+                    { cardEl: cardTop, desiredY: pTop ? pTop.y - 22 : halfH - 130, pt: pTop, lineEl: lineTop },
+                    { cardEl: cardBot, desiredY: pBot ? pBot.y - 14 : halfH + 110, pt: pBot, lineEl: lineBot }
+                ];
+                resolveSideStack(leftStack, minY, maxY);
+
+                const rightStack = [
+                    { cardEl: cardCenter, desiredY: pCenter ? pCenter.y - 52 : halfH - 45, pt: pCenter, lineEl: lineCenter },
+                    { cardEl: cardJoin, desiredY: pCenter ? pCenter.y + 32 : halfH + 45, pt: null, lineEl: null }
+                ];
+                resolveSideStack(rightStack, minY, maxY);
+
+                leftStack.forEach(it => {
+                    const w = it.cardEl.offsetWidth || 252;
+                    const h = it.cardEl.offsetHeight || 48;
+                    const cardLeft = Math.max(bounds.leftLimit, Math.min(bounds.minX - 16 - w, bounds.minX - w - 8));
+                    const anchorX = cardLeft + w;
+                    const anchorY = it.finalY + h * 0.5;
+                    it.cardEl.style.opacity = '0.96';
+                    it.cardEl.style.left = `${Math.round(cardLeft)}px`;
+                    it.cardEl.style.top = `${Math.round(it.finalY)}px`;
+                    if (it.pt && it.lineEl) {
+                        it.lineEl.style.display = 'block';
+                        it.lineEl.setAttribute('x1', it.pt.x.toFixed(1));
+                        it.lineEl.setAttribute('y1', it.pt.y.toFixed(1));
+                        it.lineEl.setAttribute('x2', anchorX.toFixed(1));
+                        it.lineEl.setAttribute('y2', anchorY.toFixed(1));
+                    }
+                });
+
+                rightStack.forEach(it => {
+                    const w = it.cardEl.offsetWidth || 252;
+                    const h = it.cardEl.offsetHeight || 48;
+                    const cardLeft = Math.min(bounds.rightLimit - w, Math.max(bounds.maxX + 16, bounds.maxX + 8));
+                    const anchorX = cardLeft;
+                    const anchorY = it.finalY + h * 0.5;
+                    it.cardEl.style.opacity = '0.96';
+                    it.cardEl.style.left = `${Math.round(cardLeft)}px`;
+                    it.cardEl.style.top = `${Math.round(it.finalY)}px`;
+                    if (it.pt && it.lineEl) {
+                        it.lineEl.style.display = 'block';
+                        it.lineEl.setAttribute('x1', it.pt.x.toFixed(1));
+                        it.lineEl.setAttribute('y1', it.pt.y.toFixed(1));
+                        it.lineEl.setAttribute('x2', anchorX.toFixed(1));
+                        it.lineEl.setAttribute('y2', anchorY.toFixed(1));
+                    } else if (it.cardEl === cardJoin) {
+                        currentJoinTargetsWorld.forEach((target, idx) => {
+                            const l = joinLines[idx];
+                            if (!l) return;
+                            const pt = projectAt(target.pos, halfW, halfH);
+                            if (!pt) { l.style.display = 'none'; return; }
+                            l.style.display = 'block';
+                            l.setAttribute('x1', pt.x.toFixed(1));
+                            l.setAttribute('y1', pt.y.toFixed(1));
+                            l.setAttribute('x2', anchorX.toFixed(1));
+                            l.setAttribute('y2', anchorY.toFixed(1));
+                        });
+                    }
+                });
+            }
+        }
+
+        // =========================================================================
+        // 9. НАВЕДЕНИЕ И КЛИКИ ПО ВЕРШИНАМ / ГРАНЯМ
+        // =========================================================================
+        const raycaster = new THREE.Raycaster();
+        const pointerDownPos = new THREE.Vector2();
+        const pointerNdc = new THREE.Vector2();
+
+        function updateVertexHover(clientX, clientY) {
+            if (!state.showHover12 || !state.showCornerSpheres) {
+                hoverTooltip.style.display = 'none';
+                state.hoveredVertexIdx = null;
+                return;
+            }
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+
+            const vHits = raycaster.intersectObjects(vertexHitMeshes, false);
+
+            if (vHits.length > 0) {
+                const vIdx = vHits[0].object.userData.vertexIdx;
+                const sem = getVertexSemanticInfo(vIdx);
+                const pClass = classifyProjectionPattern(icoData.ordered12Verts[vIdx], true);
+                state.hoveredVertexIdx = vIdx;
+
+                hoverTooltip.style.display = 'block';
+                const tx = Math.min(window.innerWidth - 320, Math.max(10, clientX + 14));
+                const ty = Math.min(window.innerHeight - layoutSafeBottom - 98, Math.max(layoutSafeTop, clientY - 12));
+                hoverTooltip.style.left = `${tx}px`;
+                hoverTooltip.style.top = `${ty}px`;
+                hoverTooltip.innerHTML = `
+                    <strong>V${vIdx + 1}: ${sem.word} [${sem.triadName} · ${sem.discipline}]</strong>
+                    <div class="ht-sub">Антипод V${sem.antipodeIdx + 1}: ${sem.antiWord} [${sem.antiTriadName}]<br>Регламент: ${sem.actType}<br>Проекция (${pClass.group}): ${pClass.className} (${pClass.angleText})</div>
+                `;
+            } else {
+                state.hoveredVertexIdx = null;
+                hoverTooltip.style.display = 'none';
+            }
+        }
+
+        renderer.domElement.addEventListener('pointermove', (e) => updateVertexHover(e.clientX, e.clientY));
+        renderer.domElement.addEventListener('pointerleave', () => { hoverTooltip.style.display = 'none'; state.hoveredVertexIdx = null; });
+        renderer.domElement.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+
+            if (state.showCornerSpheres) {
+                const vHits = raycaster.intersectObjects(vertexHitMeshes, false);
+                if (vHits.length > 0) {
+                    const vIdx = vHits[0].object.userData.vertexIdx;
+
+                    // В режиме Навигатора ЛПР клик по соседней вершине или антиподу совершает переход!
+                    if (state.viewTab === 'navigator') {
+                        const cur = getLprCurrentNode();
+                        const visited = getLprVisitedVertexSet();
+                        if (!visited.has(vIdx)) {
+                            const isAntipode = vIdx === (cur.vIdx + 6) % 12;
+                            const isAdj = (icoData.vertexAdjacency[cur.vIdx] || []).includes(vIdx);
+                            if (isAntipode) {
+                                advanceLprChain(vIdx, getVertexSemanticInfo(vIdx).anchorPeriod, 'sfiral_inversion');
+                                return;
+                            } else if (isAdj) {
+                                advanceLprChain(vIdx, getVertexSemanticInfo(vIdx).anchorPeriod, 'edge');
+                                return;
+                            }
+                        }
+                    }
+
+                    state.activeDiagIdx = vIdx % 6;
+                    setCameraViewMode('vertex', vIdx);
+                    return;
+                }
+            }
+
+            const fHits = raycaster.intersectObjects(icoFaceMeshes, false);
+            if (fHits.length > 0 && typeof fHits[0].faceIndex === 'number') {
+                const hitPt = fHits[0].point;
+                let bestSortedIdx = 0;
+                let minD = Infinity;
+                icoFaceData.forEach((f, idx) => {
+                    const dist = f.centroid.distanceTo(hitPt);
+                    if (dist < minD) { minD = dist; bestSortedIdx = idx; }
+                });
+                setCameraViewMode('face', bestSortedIdx);
+            }
+        });
+
+        // =========================================================================
+        // 10. ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК И УПРАВЛЕНИЕ НАВИГАТОРОМ ЛПР
+        // =========================================================================
+        const leftPanel = document.getElementById('leftPanel');
+        const rightPanel = document.getElementById('rightPanel');
+        const routePanel = document.getElementById('routePanel');
+        const navigatorPanel = document.getElementById('navigatorPanel');
+
+        function openPanelExclusive(target) {
+            leftPanel.classList.toggle('collapsed', target !== 'left');
+            rightPanel.classList.toggle('collapsed', target !== 'right');
+            routePanel.classList.toggle('collapsed', target !== 'route');
+            navigatorPanel.classList.toggle('collapsed', target !== 'navigator');
+        }
+
+        function switchTo3DTab() {
+            state.viewTab = '3d';
+            state.routePlaying = false;
+            document.getElementById('btnRoutePlay').textContent = '▶ Пуск по маршруту';
+            routePanel.classList.add('collapsed');
+            navigatorPanel.classList.add('collapsed');
+            rebuildActiveSfiralRoute();
+        }
+
+        function switchToRouteTab() {
+            state.viewTab = 'route';
+            state.showLabels = true;
+            document.getElementById('btnLabelsTop').classList.add('active');
+            openPanelExclusive('route');
+            rebuildActiveSfiralRoute();
+        }
+
+        function switchToNavigatorTab() {
+            state.viewTab = 'navigator';
+            state.routePlaying = false;
+            state.showLabels = true;
+            document.getElementById('btnLabelsTop').classList.add('active');
+            openPanelExclusive('navigator');
+            rebuildActiveSfiralRoute();
+        }
+
+        document.getElementById('tab3DModel').addEventListener('click', () => switchTo3DTab());
+        document.getElementById('tabRouteMap').addEventListener('click', () => switchToRouteTab());
+        document.getElementById('tabLprNav').addEventListener('click', () => switchToNavigatorTab());
+
+        document.querySelectorAll('[data-lpr-preset]').forEach(btn => {
+            btn.addEventListener('click', () => applyLprPreset(btn.dataset.lprPreset));
+        });
+
+        document.getElementById('btnLprUndo').addEventListener('click', () => {
+            if (state.lprChain.length > 1) {
+                state.lprChain.pop();
+                const last = getLprCurrentNode();
+                state.activeDiagIdx = last.vIdx % 6;
+                rebuildActiveSfiralRoute();
+            }
+        });
+
+        document.getElementById('btnLprReset').addEventListener('click', () => {
+            const startNode = state.lprChain[0] || { vIdx: 1, periodId: 'P02', moveType: 'start' };
+            state.lprChain = [startNode];
+            state.activeDiagIdx = startNode.vIdx % 6;
+            rebuildActiveSfiralRoute();
+        });
+
+        document.getElementById('btnLprExport').addEventListener('click', () => {
+            const payload = {
+                title: 'Управленческая цепочка имён ЛПР (Рубанов × Сфираль S₁ × Масленников)',
+                generated_at: new Date().toISOString(),
+                steps: state.lprChain.map((s, i) => {
+                    const vSem = getVertexSemanticInfo(s.vIdx);
+                    const per = getPeriodById(s.periodId);
+                    return {
+                        step: i + 1,
+                        vertex_id: `V${s.vIdx + 1}`,
+                        vertex_name: vSem.word,
+                        triad: vSem.triadName,
+                        move_type: s.moveType,
+                        period_id: per.id,
+                        trigram: `${per.trigram} ${per.trigram_name}`,
+                        act_type: vSem.actType,
+                        directive: vSem.directive
+                    };
+                })
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'lpr_sfiral_rubanov_chain.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // Импорт пользовательского JSON-графа переходов Масленникова
+        document.getElementById('btnImportJson').addEventListener('click', () => {
+            document.getElementById('jsonFileInput').click();
+        });
+
+        document.getElementById('jsonFileInput').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed.nodes)) {
+                        const edges = Array.isArray(parsed.edges) ? parsed.edges : [];
+                        const mapped = parsed.nodes.map(n => {
+                            const nodeEdges = edges.filter(ed => ed.source === n.id);
+                            const branchIds = nodeEdges.map(ed => {
+                                const targetHex = ed.target_hexagram;
+                                const found = parsed.nodes.find(cand => Array.isArray(cand.hexagrams) && cand.hexagrams.includes(targetHex));
+                                return found ? found.id : null;
+                            }).filter(Boolean);
+
+                            return {
+                                id: n.id,
+                                period_number: n.period_number || 1,
+                                hexagrams: n.hexagrams || [1],
+                                label: n.hexagrams_label || n.id,
+                                trigram: (n.zone_of_uncertainty && n.zone_of_uncertainty.target_trigram_symbol) || '☰',
+                                trigram_name: (n.zone_of_uncertainty && n.zone_of_uncertainty.target_trigram_name) || 'Инвариант',
+                                dof: (n.zone_of_uncertainty && n.zone_of_uncertainty.degree_of_freedom) || Math.max(2, branchIds.length),
+                                inversion: Boolean(n.is_inversion),
+                                branches: branchIds.length ? branchIds : ['P01', 'P02']
+                            };
+                        });
+                        if (mapped.length > 0) {
+                            state.customGraphPeriods = mapped;
+                            rebuildActiveSfiralRoute();
+                        }
+                    }
+                } catch (err) {
+                    console.error('Ошибка разбора JSON-графа:', err);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('rngRoutePhase').addEventListener('input', (e) => {
+            state.routePlaying = false;
+            document.getElementById('btnRoutePlay').textContent = '▶ Пуск по маршруту';
+            state.routePhaseS = parseFloat(e.target.value);
+            updateRouteCursorVisual();
+        });
+
+        document.getElementById('btnRoutePlay').addEventListener('click', () => {
+            state.routePlaying = !state.routePlaying;
+            if (state.routePlaying && state.routePhaseS >= 0.99) state.routePhaseS = -1.0;
+            document.getElementById('btnRoutePlay').textContent = state.routePlaying ? '❚❚ Пауза' : '▶ Пуск по маршруту';
+        });
+
+        document.getElementById('btnRouteReset').addEventListener('click', () => {
+            state.routePlaying = false;
+            document.getElementById('btnRoutePlay').textContent = '▶ Пуск по маршруту';
+            state.routePhaseS = -1.0;
+            document.getElementById('rngRoutePhase').value = -1.0;
+            updateRouteCursorVisual();
+        });
+
+        function setShowLabels(val) {
+            state.showLabels = val;
+            document.getElementById('btnLabelsTop').classList.toggle('active', val);
+        }
+        document.getElementById('btnLabelsTop').addEventListener('click', () => setShowLabels(!state.showLabels));
+
+        const btnAutoRotate = document.getElementById('btnAutoRotate');
+        btnAutoRotate.addEventListener('click', () => {
+            state.autoRotate = !state.autoRotate;
+            if (state.autoRotate) {
+                cameraAnimGoalPos = null;
+                cameraAnimGoalTarget = null;
+                cameraAnimGoalUp = null;
+            }
+            controls.autoRotate = state.autoRotate;
+            controls.autoRotateSpeed = 1.1;
+            btnAutoRotate.classList.toggle('active', state.autoRotate);
+        });
+
+        document.querySelectorAll('[data-diag]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.selectedFaceIdx = null;
+                state.activeDiagIdx = parseInt(btn.dataset.diag, 10) || 0;
+                rebuildActiveSfiralRoute();
+            });
+        });
+
+        document.querySelectorAll('[data-axis]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeAxisIdx = parseInt(btn.dataset.axis, 10) || 0;
+                const facet = RUBANOV_FACETS[state.activeAxisIdx];
+                document.querySelectorAll('[data-axis]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.axis, 10) === state.activeAxisIdx));
+                document.getElementById('activeAxisBadge').textContent = facet.facetName.toUpperCase();
+                rebuildActiveSfiralRoute();
+            });
+        });
+
+        function focusCameraSmoothly(stage) {
+            if (!icoData) return;
+            const d = state.activeDiagIdx;
+            const topPole = icoData.ordered12Verts[d].clone();
+            const botPole = icoData.ordered12Verts[d + 6].clone();
+            const isMobile = window.innerWidth <= 860;
+
+            cameraAnimGoalPos = null;
+            cameraAnimGoalTarget = null;
+            cameraAnimGoalUp = null;
+            camera.up.set(0, 1, 0);
+
+            if (stage === 'reset' || state.focusedStage === stage) {
+                state.focusedStage = null;
+                state.cameraViewMode = 'free';
+                state.selectedFaceIdx = null;
+                highlightTriangleFace(null);
+                controls.target.set(0, 0, 0);
+                camera.position.set(isMobile ? 215 : 170, isMobile ? 120 : 98, isMobile ? 295 : 232);
+            } else {
+                state.focusedStage = stage;
+                const currentDist = Math.max(camera.position.distanceTo(controls.target), isMobile ? 310 : 255);
+                if (stage === 'black') {
+                    controls.target.copy(botPole.clone().multiplyScalar(0.22));
+                    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(165, -45, 210).normalize(), currentDist);
+                } else if (stage === 'red') {
+                    controls.target.set(0, 0, 0);
+                    camera.position.copy(new THREE.Vector3(155, 55, 210).normalize().multiplyScalar(currentDist));
+                } else if (stage === 'blue') {
+                    controls.target.copy(topPole.clone().multiplyScalar(0.22));
+                    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(165, 65, 210).normalize(), currentDist);
+                }
+            }
+            controls.update();
+            rebuildActiveSfiralRoute();
+        }
+
+        document.querySelectorAll('[data-focus]').forEach(el => {
+            el.addEventListener('click', () => focusCameraSmoothly(el.dataset.focus));
+        });
+
+        function toggleDrawer(target) {
+            const el = target === 'left' ? leftPanel : rightPanel;
+            const opening = el.classList.contains('collapsed');
+            if (opening) openPanelExclusive(target);
+            else el.classList.add('collapsed');
+        }
+        document.getElementById('btnToggleInfo').addEventListener('click', () => toggleDrawer('left'));
+        document.getElementById('btnToggleSettings').addEventListener('click', () => toggleDrawer('right'));
+        document.getElementById('collapseLeftBtn').addEventListener('click', () => leftPanel.classList.add('collapsed'));
+        document.getElementById('collapseRightBtn').addEventListener('click', () => rightPanel.classList.add('collapsed'));
+        document.getElementById('collapseRouteBtn').addEventListener('click', () => routePanel.classList.add('collapsed'));
+        document.getElementById('collapseNavBtn').addEventListener('click', () => navigatorPanel.classList.add('collapsed'));
+
+        document.getElementById('btnCleanScreen').addEventListener('click', () => document.body.classList.add('clean-screen'));
+        document.getElementById('exitCleanBtn').addEventListener('click', () => document.body.classList.remove('clean-screen'));
+
+        function bindSwitch(id, key, cb) {
+            const btn = document.getElementById(id);
+            btn.addEventListener('click', () => {
+                state[key] = !state[key];
+                btn.textContent = state[key] ? 'ВКЛ' : 'ВЫКЛ';
+                btn.classList.toggle('off', !state[key]);
+                if (cb) cb(state[key]);
+            });
+        }
+        bindSwitch('btnRouteOverlay', 'showRouteOverlay', () => rebuildActiveSfiralRoute());
+        bindSwitch('tglCornerSpheres', 'showCornerSpheres', (v) => {
+            cornerSpheresGroup.visible = v;
+            poleCapsGroup.visible = v;
+            if (!v) { hoverTooltip.style.display = 'none'; state.hoveredVertexIdx = null; }
+        });
+        bindSwitch('tglScaleTicksPanel', 'showScaleTicks', (v) => { scaleTicksGroup.visible = v && state.viewTab === '3d'; });
+        bindSwitch('tglHover12Panel', 'showHover12', (v) => { if (!v) hoverTooltip.style.display = 'none'; });
+        bindSwitch('tgl7Nodes', 'show7Nodes', (v) => { nodes7Group.visible = v && state.viewTab === '3d'; });
+        bindSwitch('tglSymAxes', 'showSymAxes', (v) => { symAxesGroup.visible = v && state.viewTab !== 'route'; });
+
+        document.getElementById('rngIcoScale').addEventListener('input', (e) => {
+            state.icoScale = parseFloat(e.target.value);
+            document.getElementById('valIcoScale').textContent = `${state.icoScale.toFixed(2)}×`;
+            rebuildAll();
+        });
+        document.getElementById('rngTube').addEventListener('input', (e) => {
+            state.tubeRadius = parseFloat(e.target.value);
+            document.getElementById('valTube').textContent = state.tubeRadius.toFixed(2);
+            rebuildAll();
+        });
+
+        const clock = new THREE.Clock();
+        renderRouteWaypointsList();
+        rebuildAll();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            coreHalo.scale.setScalar(1.0 + Math.sin(elapsed * 3.0) * 0.14);
+            coreRing.rotation.z = elapsed * 0.6;
+
+            if (state.viewTab === 'route' && routeCursorGroup.visible) {
+                routeCursorRing.lookAt(camera.position);
+                if (state.routePlaying) {
+                    const isRed = Math.abs(state.routePhaseS) <= 0.2;
+                    const stepSpeed = isRed ? 0.14 : 0.24;
+                    state.routePhaseS += dt * stepSpeed;
+                    if (state.routePhaseS >= 1.0) {
+                        state.routePhaseS = 1.0;
+                        state.routePlaying = false;
+                        document.getElementById('btnRoutePlay').textContent = '▶ Пуск по маршруту';
+                    }
+                    document.getElementById('rngRoutePhase').value = state.routePhaseS.toFixed(2);
+                    updateRouteCursorVisual();
+                }
+            }
+
+            if (cameraAnimGoalPos && cameraAnimGoalTarget) {
+                camera.position.lerp(cameraAnimGoalPos, 0.12);
+                controls.target.lerp(cameraAnimGoalTarget, 0.12);
+                if (cameraAnimGoalUp) camera.up.lerp(cameraAnimGoalUp, 0.14).normalize();
+                if (camera.position.distanceTo(cameraAnimGoalPos) < 0.35) {
+                    camera.position.copy(cameraAnimGoalPos);
+                    controls.target.copy(cameraAnimGoalTarget);
+                    if (cameraAnimGoalUp) camera.up.copy(cameraAnimGoalUp);
+                    cameraAnimGoalPos = null;
+                    cameraAnimGoalTarget = null;
+                    cameraAnimGoalUp = null;
+                }
+            }
+
+            controls.update();
+            updateProjectedLabels();
+            composer.render();
+        }
+
+        window.addEventListener('resize', () => {
+            syncLayoutBounds();
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
